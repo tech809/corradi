@@ -124,7 +124,15 @@ async def preview(
         fields = await asyncio.to_thread(extractor.enrich_from_infopack, fields)
         await extractor.flush_usage()
 
-    # 1bis) Fuera de plazo: la fecha límite que trae el mensaje ya pasó.
+    # 1bis) El proyecto ya terminó: no publicar una convocatoria antigua reenviada
+    # sin año como si fuese la edición del año siguiente.
+    if fields.get("event_in_past"):
+        await repo.log_submission(submitted_by_id, "expired", raw_text=raw_text,
+                                  reason="El proyecto ya terminó")
+        return {"status": "expired", "deadline": fields.get("end_date") or fields.get("start_date"),
+                "title": fields.get("title"), "today": ref_day}
+
+    # Fuera de plazo: la fecha límite que trae el mensaje ya pasó.
     if fields.get("deadline_in_past"):
         deadline = fields.get("stated_deadline")
         log.info("Usuario %s: oportunidad fuera de plazo (deadline %s < %s)",

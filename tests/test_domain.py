@@ -184,6 +184,15 @@ def test_past_date_with_explicit_year_is_not_moved_to_next_year():
                   raw_text="Dates: 12/09/2026 - 20/09/2026")
     assert f["start_date"] == date(2026, 9, 12)
     assert f["end_date"] == date(2026, 9, 20)
+    assert f["event_in_past"] is True
+
+
+def test_source_posting_year_prevents_expired_event_from_rolling_forward():
+    f = normalize({"start_date": "2026-10-24", "end_date": "2026-11-01"},
+                  date(2026, 11, 16), 5,
+                  raw_text="24/10 - 01/11\nOriginal post: September 27, 2026")
+    assert f["end_date"] == date(2026, 11, 1)
+    assert f["event_in_past"] is True
 
 
 def test_past_date_without_year_in_message_rolls_to_next_year():

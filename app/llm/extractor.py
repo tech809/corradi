@@ -4,7 +4,10 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import re
 from datetime import date
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 
 from app.config import cfg
 from app.domain.project import normalize
@@ -18,6 +21,100 @@ from app.llm.prompts import (
 log = logging.getLogger("corradi.extractor")
 
 _client = None
+
+
+class _PageClues(HTMLParser):
+    """Solo título y metadatos públicos; no formularios ni datos de participantes."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.in_title = False
+        self.title = ""
+        self.description = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        data = dict(attrs)
+        if tag == "title":
+            self.in_title = True
+        elif tag == "meta":
+            kind = data.get("property") or data.get("name")
+            if kind == "og:title" and data.get("content"):
+                self.title = data["content"] or ""
+            elif kind in ("og:description", "description") and data.get("content"):
+                self.description = data["content"] or ""
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "title":
+            self.in_title = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_title and not self.title:
+            self.title = data
+
+
+_PUBLIC_LINK_RE = re.compile(r"https://[^\s<>\])]+", re.I)
+
+
+def _supported_source(url: str) -> bool:
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    try:
+        port = parts.port
+    except ValueError:
+        return False
+    return (
+        parts.scheme == "https" and port in (None, 443)
+        and parts.username is None and parts.password is None
+        and ((host == "docs.google.com" and parts.path.startswith("/forms/d/"))
+             or (host in ("instagram.com", "www.instagram.com") and parts.path.startswith("/p/")))
+    )
+
+
+def _source_clues(raw_text: str) -> str:
+    """Lee metadatos de hasta dos enlaces conocidos cuando el texto omite el formato.
+
+    Los fallos de red no bloquean la extracción. Solo se siguen redirecciones que continúen
+    en rutas públicas de Google Forms o Instagram, para no solicitar URLs arbitrarias.
+    """
+    import httpx
+
+    lines: list[str] = []
+    seen: set[str] = set()
+    with httpx.Client(timeout=5, follow_redirects=False,
+                      headers={"User-Agent": "Mozilla/5.0 (CorradiBot/1.0)"}) as client:
+        for match in _PUBLIC_LINK_RE.finditer(raw_text):
+            url = match.group(0).rstrip(".,;!?")
+            if url in seen or not _supported_source(url):
+                continue
+            seen.add(url)
+            if len(seen) > 2:
+                break
+            try:
+                for _ in range(3):
+                    with client.stream("GET", url) as response:
+                        if response.is_redirect:
+                            next_url = urljoin(url, response.headers.get("Location", ""))
+                            if not _supported_source(next_url):
+                                break
+                            url = next_url
+                            continue
+                        if not response.is_success or "text/html" not in response.headers.get("Content-Type", ""):
+                            break
+                        body = b""
+                        for chunk in response.iter_bytes(32768):
+                            body += chunk
+                            if len(body) >= 1_000_000:
+                                break
+                        parser = _PageClues()
+                        parser.feed(body.decode(response.encoding or "utf-8", errors="replace"))
+                        title = " ".join(parser.title.split())[:200]
+                        description = " ".join(parser.description.split())[:2400]
+                        if title or description:
+                            lines.append(f"URL: {url}\nTitle: {title}\nDescription: {description}")
+                        break
+            except httpx.RequestError:
+                log.info("No se pudo leer contexto público del enlace %s", url)
+    return "\n\n".join(lines) or "No additional source clues available."
 
 # Mismos precios que app/llm/chat.py (duplicado a propósito: son dos módulos independientes,
 # y esto es solo un par de líneas -- ver docs/chatbot_mapa.md §3 para la fuente de precios).
@@ -115,10 +212,12 @@ def extract(raw_text: str, ref_day: date | None = None, corrections: list[str] |
     from app.llm.retry import with_retry
 
     ref_day = ref_day or date.today()
+    source_context = _source_clues(raw_text)
     prompt = (
         EXTRACTION_PROMPT
         .replace("__TODAY__", ref_day.isoformat())
         .replace("__MESSAGE__", raw_text.strip())
+        .replace("__SOURCE_CONTEXT__", source_context)
         .replace("__CORRECTIONS__", _corrections_block(corrections))
     )
     resp = with_retry(lambda: _gemini_client().models.generate_content(
@@ -151,7 +250,8 @@ def extract(raw_text: str, ref_day: date | None = None, corrections: list[str] |
 
     fields = normalize(
         fields, ref_day, cfg.default_deadline_days,
-        raw_text=raw_text, last_minute_deadline_days=cfg.last_minute_deadline_days,
+        raw_text=raw_text + "\n" + source_context,
+        last_minute_deadline_days=cfg.last_minute_deadline_days,
         max_deadline_months=cfg.max_deadline_months,
     )
     fields["is_opportunity"] = True

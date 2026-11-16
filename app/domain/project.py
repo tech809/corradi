@@ -471,6 +471,8 @@ def normalize(
     source_text = raw_text or fields.get("raw_message") or ""
     out["start_date"] = _future(parse_date(fields.get("start_date")), ref_day, source_text)
     out["end_date"] = _future(parse_date(fields.get("end_date")), ref_day, source_text)
+    event_end = out["end_date"] or out["start_date"]
+    out["event_in_past"] = event_end is not None and event_end < ref_day
 
     stated_deadline = parse_date(fields.get("application_deadline"))
     # Se comprueba ANTES de _future: si el mensaje trae una fecha límite ya pasada no hay que
