@@ -51,35 +51,49 @@ def _mentions(photo: dict, place: str) -> bool:
     return bool(needle and needle in haystack)
 
 
-def enrich(fields: dict) -> dict:
-    """Busca una imagen Pexels por lugar → país → tema; nunca bloquea la publicación."""
+def enrich(fields: dict, used_sources: set[str] | None = None,
+           search_cache: dict[str, list[dict]] | None = None) -> dict:
+    """Busca una foto pertinente y aún no usada; nunca bloquea la publicación."""
     if fields.get("image_url") or not cfg.pexels_api_key:
         return fields
     try:
-        photos = []
+        used_sources = used_sources or set()
         queries = _queries(fields)
         location_parts = [p.strip() for p in str(fields.get("location") or "").split(",") if p.strip()]
         strict_places = [location_parts[0] if location_parts else ""]
         if len(queries) == 4:
             strict_places.append(queries[1].rsplit(" ", 1)[0])
+        fallback: list[dict] = []
+        photos: list[dict] = []
         for index, query in enumerate(queries):
-            response = httpx.get(
-                "https://api.pexels.com/v1/search",
-                params={"query": query, "orientation": "landscape", "size": "large", "per_page": 8},
-                headers={"Authorization": cfg.pexels_api_key}, timeout=12.0,
-            )
-            response.raise_for_status()
-            photos = response.json().get("photos") or []
+            if search_cache is not None and query in search_cache:
+                photos = search_cache[query]
+            else:
+                response = httpx.get(
+                    "https://api.pexels.com/v1/search",
+                    params={"query": query, "orientation": "landscape", "size": "large", "per_page": 40},
+                    headers={"Authorization": cfg.pexels_api_key}, timeout=12.0,
+                )
+                response.raise_for_status()
+                photos = response.json().get("photos") or []
+                if search_cache is not None:
+                    search_cache[query] = photos
             if index < len(strict_places) and strict_places[index]:
                 photos = [photo for photo in photos if _mentions(photo, strict_places[index])]
             if photos:
-                break
+                fallback = fallback or photos
+                unused = [photo for photo in photos if photo.get("url") not in used_sources]
+                if unused:
+                    photos = unused
+                    break
+        else:
+            photos = fallback
         if not photos:
             return fields
-        # Reparto estable dentro de los resultados relevantes: más diversidad sin cambiar
-        # de foto en cada carga ni convertir la elección en azar puro.
+        # Da prioridad a la relevancia de Pexels sin reducir cada búsqueda a tres fotos.
+        # La elección sigue siendo estable para una oportunidad ya guardada.
         seed = str(fields.get("identifier") or fields.get("title") or query).encode()
-        shortlist = photos[:3]
+        shortlist = photos[:20]
         photo = shortlist[int.from_bytes(hashlib.sha256(seed).digest()[:2], "big") % len(shortlist)]
         url = (photo.get("src") or {}).get("large2x") or (photo.get("src") or {}).get("large")
         if not url:

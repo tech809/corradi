@@ -94,7 +94,7 @@ def test_social_eyp_guarda_foto_editorial_antes_de_publicar(monkeypatch):
     saved = []
     rendered = []
 
-    def enrich(row):
+    def enrich(row, _used_sources=None):
         return {**row, "image_url": "https://images.pexels.com/photo.jpg", "image_origin": "pexels"}
 
     async def update(_identifier, fields):
@@ -108,6 +108,7 @@ def test_social_eyp_guarda_foto_editorial_antes_de_publicar(monkeypatch):
         return None
 
     monkeypatch.setattr(pipeline.images, "enrich", enrich)
+    monkeypatch.setattr(pipeline.repo, "open_image_sources", lambda: noop())
     monkeypatch.setattr(pipeline.repo, "update_project", update)
     monkeypatch.setattr(pipeline.repo, "mark_published", noop)
     monkeypatch.setattr(pipeline.repo, "mark_eyp_social_published", noop)

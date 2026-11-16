@@ -166,7 +166,12 @@ async def preview(
         fields["organiser_name"] = canonicalize_organiser(fields["organiser_name"], existing_organisers)
 
     # Fotografía editorial con atribución; la portada tiene fallback propio si no hay clave.
-    fields = await asyncio.to_thread(images.enrich, fields)
+    try:
+        used_images = await repo.open_image_sources()
+    except Exception:  # noqa: BLE001 - la foto opcional nunca bloquea la ingesta
+        log.warning("No pude consultar las fotos ya usadas", exc_info=True)
+        used_images = set()
+    fields = await asyncio.to_thread(images.enrich, fields, used_images)
 
     # 2) Deduplicación (hash exacto + embedding semántico)
     try:
@@ -297,7 +302,12 @@ async def publish_existing_eyp(opp: dict[str, Any]) -> dict[str, Any]:
     # Las fichas EYP se importan sin foto. Elegimos y guardamos una imagen editorial solo
     # para las seleccionadas para redes; así Telegram e Instagram comparten la misma foto.
     if not opp.get("image_url"):
-        enriched = await asyncio.to_thread(images.enrich, opp)
+        try:
+            used_images = await repo.open_image_sources()
+        except Exception:  # noqa: BLE001
+            log.warning("No pude consultar las fotos ya usadas", exc_info=True)
+            used_images = set()
+        enriched = await asyncio.to_thread(images.enrich, opp, used_images)
         if enriched.get("image_url"):
             photo_fields = {key: enriched.get(key) for key in (
                 "image_url", "image_credit", "image_source_url", "image_origin",

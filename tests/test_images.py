@@ -66,6 +66,37 @@ def test_enrich_rejects_wrong_city_and_falls_back_to_country(monkeypatch):
     assert result["image_url"] == "https://img.test/poland.jpg"
 
 
+def test_enrich_avoids_an_image_already_on_the_open_catalogue(monkeypatch):
+    monkeypatch.setattr(images, "cfg", SimpleNamespace(pexels_api_key="key"))
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"photos": [
+                {"id": i, "photographer": "P", "url": f"https://pexels.test/{i}",
+                 "alt": "Braga Portugal", "src": {"large": f"https://img.test/{i}.jpg"}}
+                for i in range(4)
+            ]}
+
+    def fake_get(_url, **kwargs):
+        calls.append(kwargs["params"]["query"])
+        assert kwargs["params"]["per_page"] == 40
+        return Response()
+
+    monkeypatch.setattr(images.httpx, "get", fake_get)
+    used = {"https://pexels.test/0", "https://pexels.test/1", "https://pexels.test/2"}
+    cache = {}
+    first = images.enrich({"title": "First", "location": "Braga", "country_code": "PT"}, used, cache)
+    assert first["image_source_url"] == "https://pexels.test/3"
+    used.add(first["image_source_url"])
+    second = images.enrich({"title": "Second", "location": "Braga", "country_code": "PT"}, used, cache)
+    assert second["image_source_url"] in used
+    assert calls == ["Braga Portugal", "Portugal travel landscape", "Portugal Europe"]
+
+
 def test_save_uploaded_normalises_and_persists(monkeypatch, tmp_path):
     monkeypatch.setattr(images, "cfg", SimpleNamespace(media_dir=str(tmp_path)))
     raw = BytesIO()

@@ -503,6 +503,16 @@ async def list_without_images(only_open: bool = True) -> list[dict[str, Any]]:
             return await cur.fetchall()
 
 
+async def open_image_sources() -> set[str]:
+    """Fotos Pexels ya visibles en el catálogo abierto, para evitar repetirlas."""
+    async with get_pool().connection() as conn:
+        cur = await conn.execute(
+            "SELECT DISTINCT image_source_url FROM projects WHERE status = 'open' "
+            "AND image_origin = 'pexels' AND image_source_url IS NOT NULL"
+        )
+        return {row[0] for row in await cur.fetchall()}
+
+
 async def list_open_geo() -> list[dict[str, Any]]:
     """Oportunidades abiertas que tienen coordenadas (las que se pintan en el mapa)."""
     async with get_pool().connection() as conn:
