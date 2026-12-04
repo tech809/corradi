@@ -1346,3 +1346,48 @@ async def purge_push_tickets(before: datetime) -> int:
     async with get_pool().connection() as conn:
         cur = await conn.execute("DELETE FROM push_tickets WHERE created_at < %s", (before,))
         return cur.rowcount
+
+
+# ── Agradecimientos a organizaciones (/organizaciones) ───────────────────────────────────
+KUDO_REASONS = ("general", "comunicacion", "organizacion", "acogida", "apoyo")
+
+
+async def change_org_kudo(org_key: str, reason: str, delta: int) -> None:
+    """Suma (+1) o retira (-1, botón «deshacer») un agradecimiento anónimo.
+
+    Tolera que la migración 0030 aún no esté aplicada: no cuenta nada en vez de romper."""
+    if reason not in KUDO_REASONS or delta not in (1, -1):
+        return
+    try:
+        async with get_pool().connection() as conn:
+            if delta > 0:
+                await conn.execute(
+                    "INSERT INTO organisation_kudos (org_key, reason, count) VALUES (%s, %s, 1) "
+                    "ON CONFLICT (org_key, reason) DO UPDATE "
+                    "SET count = organisation_kudos.count + 1, updated = now()",
+                    (org_key, reason),
+                )
+            else:
+                await conn.execute(
+                    "UPDATE organisation_kudos SET count = count - 1, updated = now() "
+                    "WHERE org_key = %s AND reason = %s AND count > 0",
+                    (org_key, reason),
+                )
+    except pg_errors.UndefinedTable:
+        return
+
+
+async def org_kudos_summary() -> dict[str, dict[str, int]]:
+    """{org_key: {reason: count}} solo de las organizaciones con algún agradecimiento."""
+    try:
+        async with get_pool().connection() as conn:
+            cur = await conn.execute(
+                "SELECT org_key, reason, count FROM organisation_kudos WHERE count > 0"
+            )
+            rows = await cur.fetchall()
+    except pg_errors.UndefinedTable:
+        return {}
+    out: dict[str, dict[str, int]] = {}
+    for key, reason, count in rows:
+        out.setdefault(key, {})[reason] = count
+    return out

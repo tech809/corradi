@@ -8,7 +8,6 @@ una columna a `projects`, no se filtra sola. Los datos de quien envía la oportu
 from __future__ import annotations
 
 import asyncio
-import csv
 import hashlib
 import html
 import json
@@ -36,6 +35,7 @@ from app.domain.project import clean_contact, is_last_minute
 from app.eligibility import parse_eligibility_label
 from app.api import app_banner
 from app.api import auth
+from app.api import directory
 from app.api import landing
 from app.api import share_cache
 from app.config import cfg
@@ -45,7 +45,6 @@ from app.db.pool import close_pool, open_pool
 from app.publisher import instagram, instagram_card
 
 _STATIC = Path(__file__).parent / "static"
-_DIRECTORY_CSV = Path(__file__).parents[2] / "docs" / "asociaciones_erasmus_juventud_contactos.csv"
 
 # Únicos campos que salen al exterior. Todo lo demás (raw_message, embedding, hash,
 # submitted_by, submitted_by_id, source...) se queda dentro.
@@ -263,25 +262,64 @@ async def guide(request: Request) -> Response:
 
 @app.get("/api/sending-organisations")
 async def sending_organisations(response: Response) -> dict[str, Any]:
-    """Directorio de contacto; no presupone que cada entidad acepte enviar a cualquiera."""
-    if not _DIRECTORY_CSV.exists():
+    """Directorio de contacto; no presupone que cada entidad acepte enviar a cualquiera.
+
+    Incluye los agradecimientos anónimos de cada entidad (`kudos` y su desglose)."""
+    rows = directory.load()
+    if not rows:
         raise HTTPException(status_code=503, detail="Directory unavailable")
-    rows: list[dict[str, Any]] = []
-    with _DIRECTORY_CSV.open(encoding="utf-8-sig", newline="") as handle:
-        for index, row in enumerate(csv.DictReader(handle), start=1):
-            email = (row.get("email") or "").strip()
-            rows.append({
-                "id": index,
-                "name": (row.get("nombre") or "").strip(),
-                "location": (row.get("ciudad_provincia") or "").strip(),
-                "actions": (row.get("accion_erasmus") or "").strip(),
-                "email": email if "@" in email else None,
-                "source_url": (row.get("fuente_nombre") or "").strip() or None,
-                "contact_url": (row.get("fuente_email") or "").strip()
-                if (row.get("fuente_email") or "").startswith("http") else None,
-            })
-    response.headers["Cache-Control"] = "public, max-age=3600"
-    return {"count": len(rows), "results": rows}
+    kudos = await repo.org_kudos_summary()
+    results = []
+    for row in rows:
+        reasons = kudos.get(row["key"], {})
+        results.append({**row, "kudos": sum(reasons.values()), "kudos_reasons": reasons})
+    # Corto: los agradecimientos tienen que verse casi al momento.
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return {"count": len(results), "results": results}
+
+
+# Agradecimientos sin login. Antiabuso sin pedir nada a la persona:
+#  - en el navegador, un agradecimiento por organización (localStorage);
+#  - en el servidor, en memoria (no se guarda la IP): 1 por organización e IP cada 24 h y
+#    un máximo diario por IP, holgado para wifis compartidas de asociaciones o campus.
+_kudo_hits: dict[str, list[float]] = {}
+_kudo_given: dict[tuple[str, str], float] = {}
+_KUDO_PER_IP_DAY = 30
+_KUDO_PER_IP_HOUR = 15
+
+
+class KudoRequest(BaseModel):
+    key: str = Field(min_length=2, max_length=90)
+    reason: str = Field(default="general", max_length=20)
+    undo: bool = False
+
+
+@app.post("/api/organisations/kudos")
+async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str, Any]:
+    if not directory.exists(payload.key):
+        raise HTTPException(status_code=404, detail="Unknown organisation")
+    if payload.reason not in repo.KUDO_REASONS:
+        raise HTTPException(status_code=422, detail="Unknown reason")
+    ip = _client_ip(request)
+    now = time.monotonic()
+    pair = (ip, payload.key)
+    if payload.undo:
+        # Solo se puede deshacer lo que esta misma conexión dio en las últimas 24 h.
+        if now - _kudo_given.get(pair, -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
+            await repo.change_org_kudo(payload.key, payload.reason, -1)
+            _kudo_given.pop(pair, None)
+        return {"ok": True}
+    if now - _kudo_given.get(pair, -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
+        return {"ok": True, "duplicate": True}
+    if _window_limited(_kudo_hits, ip, _KUDO_PER_IP_HOUR, _KUDO_PER_IP_DAY):
+        raise HTTPException(status_code=429, detail="Too many thanks today")
+    if len(_kudo_given) > 50_000:  # que el dict no crezca sin fin en un proceso longevo
+        cutoff = now - _CHAT_WINDOW_DAY
+        for old in [k for k, t in _kudo_given.items() if t < cutoff]:
+            del _kudo_given[old]
+    _kudo_given[pair] = now
+    await repo.change_org_kudo(payload.key, payload.reason, 1)
+    return {"ok": True}
 
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
