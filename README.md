@@ -632,3 +632,26 @@ la guía correspondiente en `docs/archive/`.
 
 > El análisis completo de infraestructura y coste (AWS vs Railway vs GCP/Oracle) está en
 > [docs/infraestructura.md](docs/infraestructura.md).
+
+## Directorio de organizaciones y agradecimientos (`/organizaciones`)
+
+El directorio une `docs/asociaciones_erasmus_juventud_contactos.csv` (entidades españolas de
+fuentes públicas) y `docs/partners_directory.csv` (red de partners). Este último se genera
+desde la hoja interna «01. PARTNERS_INFO» descargada como .xlsx:
+
+```bash
+python scripts/import_partners.py ~/Downloads/01.\ PARTNERS_INFO.xlsx
+```
+
+El script solo publica nombre, país, ciudad, OID, acciones y experiencia KA2: nunca emails,
+notas, notas internas (1-10) ni datos del PIF, porque el repositorio es público.
+
+Cualquiera puede dar las gracias a una organización con un clic, sin registro. Solo hay
+feedback positivo (con un motivo opcional). Antiabuso: una vez por organización y
+dispositivo (localStorage) y, en el servidor y solo en memoria, una vez por organización e IP
+cada 24 h y como mucho 30 al día por IP. Se guardan recuentos, nunca quién agradeció.
+En una base ya existente:
+
+```bash
+docker exec -i corradi-db psql -U corradi -d corradi < db/migrations/0030_organisation_kudos.sql
+```
