@@ -193,7 +193,7 @@ def with_organisers(organisers: list[dict[str, Any]]) -> list[dict[str, Any]]:
         _organiser_keys.add(key)
         row["opportunities"] += int(org.get("total") or 0)
         row["open_opportunities"] += int(org.get("open_n") or 0)
-        for p in (org.get("projects") or [])[:6]:
+        for p in (org.get("projects") or [])[:30]:
             row["projects"].append({"identifier": p.get("identifier"), "title": p.get("title"),
                                     "open": p.get("status") == "open"})
     return rows
