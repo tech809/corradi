@@ -93,7 +93,8 @@ def convert(sheets: dict[str, list[list[str]]]) -> list[dict[str, str]]:
             name = col(row, "Nombre")
             country, extra_city = _country(col(row, "País"))
             # Filas separadoras de la hoja («▼ NO HEMOS TRABAJADO»...) no son entidades.
-            if not name or not country or country.startswith("▼") or name.startswith("▼"):
+            if (not name or not country or country.startswith("▼") or name.startswith("▼")
+                    or name.lower().startswith("(entidad sin nombre")):
                 continue
             oid = col(row, "OID").upper()
             oid = oid if _OID_RE.match(oid) else ""

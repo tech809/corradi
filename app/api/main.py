@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app import geo
 from app import pipeline
-from app.domain.project import clean_contact, is_last_minute
+from app.domain.project import ISO_ALIASES, clean_contact, is_last_minute
 from app.eligibility import parse_eligibility_label
 from app.api import app_banner
 from app.api import auth
@@ -88,6 +88,9 @@ def _clean(value: Any) -> Any:
 
 def _serialize(row: dict[str, Any]) -> dict[str, Any]:
     out = {k: _clean(row.get(k)) for k in _PUBLIC_FIELDS}
+    # Fichas antiguas guardadas con el código Erasmus (EL = Grecia) en vez del ISO (GR).
+    if out.get("country_code") in ISO_ALIASES:
+        out["country_code"] = ISO_ALIASES[out["country_code"]]
     # Muchas fichas antiguas guardaron `contact_information` con etiquetas colgando sin
     # valor ("... E-Mail: Phone: x"); se sanea en cada respuesta para no depender de un
     # backfill. Las nuevas ya entran limpias por `normalize()`.
@@ -260,11 +263,16 @@ async def guide(request: Request) -> Response:
     return FileResponse(path, media_type="text/html", headers=headers)
 
 
-@app.get("/api/sending-organisations")
-async def sending_organisations(response: Response) -> dict[str, Any]:
-    """Directorio de contacto; no presupone que cada entidad acepte enviar a cualquiera.
+_directory_cache: dict[str, Any] = {"at": 0.0, "results": None}
+_DIRECTORY_TTL = 60
 
-    Incluye los agradecimientos anónimos de cada entidad (`kudos` y su desglose)."""
+
+async def _directory_results() -> list[dict[str, Any]]:
+    """Directorio completo con oportunidades y votos, en caché 60 s: con ~5.000 entidades
+    no tiene sentido recalcularlo (consulta agregada + fusión) en cada visita."""
+    now = time.monotonic()
+    if _directory_cache["results"] is not None and now - _directory_cache["at"] < _DIRECTORY_TTL:
+        return _directory_cache["results"]
     if not directory.load():
         raise HTTPException(status_code=503, detail="Directory unavailable")
     try:
@@ -278,9 +286,23 @@ async def sending_organisations(response: Response) -> dict[str, Any]:
         row.pop("last_ka2", None)  # largo y no lo usa la página: aligera la respuesta
         row["topics"] = "; ".join(row["topics"].split(";")[:3]).strip() if row["topics"] else ""
         results.append({**row, **_kudo_totals(reasons)})
-    # Corto: los votos tienen que verse casi al momento.
+    # Mismo orden por defecto que la página: más valoradas, más oportunidades, A-Z.
+    results.sort(key=lambda r: (-(r["kudos"] - r["kudos_down"] / 2), -r["opportunities"], r["name"].lower()))
+    _directory_cache.update(at=now, results=results)
+    return results
+
+
+@app.get("/api/sending-organisations")
+async def sending_organisations(
+    response: Response, limit: int | None = Query(None, ge=1, le=500),
+) -> dict[str, Any]:
+    """Directorio de contacto; no presupone que cada entidad acepte enviar a cualquiera.
+
+    `limit` devuelve solo las primeras (la página las pinta al momento y pide el resto
+    después). Incluye los votos anónimos de cada entidad (`kudos`, `kudos_down`)."""
+    results = await _directory_results()
     response.headers["Cache-Control"] = "public, max-age=60"
-    return {"count": len(results), "results": results}
+    return {"count": len(results), "results": results[:limit] if limit else results}
 
 
 def _kudo_totals(reasons: dict[str, int]) -> dict[str, Any]:
@@ -334,6 +356,7 @@ async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str,
         if now - _kudo_given.get(pair, -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
             await repo.change_org_kudo(payload.key, payload.reason, -1)
             _kudo_given.pop(pair, None)
+            _directory_cache["results"] = None
         return {"ok": True}
     if now - _kudo_given.get(pair, -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
         return {"ok": True, "duplicate": True}
@@ -345,6 +368,7 @@ async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str,
             del _kudo_given[old]
     _kudo_given[pair] = now
     await repo.change_org_kudo(payload.key, payload.reason, 1)
+    _directory_cache["results"] = None
     return {"ok": True}
 
 

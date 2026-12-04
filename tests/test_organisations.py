@@ -89,6 +89,7 @@ def client(dir_files, monkeypatch):
     monkeypatch.setattr(repo, "change_org_kudo", change)
     monkeypatch.setattr(repo, "org_kudos_summary", summary)
     main._kudo_given.clear()
+    main._directory_cache["results"] = None
     main._kudo_hits.clear()
     return TestClient(main.app), store
 
@@ -145,3 +146,19 @@ def test_opportunity_organisers_are_linked_or_created(client, monkeypatch):
     assert http.post("/api/organisations/kudos", json={"key": "n-asociacion-nueva"}).status_code == 200
     body = http.get("/api/organisations/by-name", params={"name": "r1 youth"}).json()
     assert body["key"] == "e10407924"
+
+
+def test_directory_limit_returns_first_page_with_total(client):
+    http, _ = client
+    main._directory_cache["results"] = None
+    http.post("/api/organisations/kudos", json={"key": "n-otra-entidad"})
+    body = http.get("/api/sending-organisations", params={"limit": 1}).json()
+    assert body["count"] == 3 and len(body["results"]) == 1
+    assert body["results"][0]["key"] == "n-otra-entidad"  # las más valoradas primero
+
+
+def test_erasmus_country_codes_are_served_as_iso():
+    from app.domain.project import ISO_ALIASES
+    assert ISO_ALIASES["EL"] == "GR"
+    row = {"identifier": "X", "country_code": "EL", "raw_message": ""}
+    assert main._serialize(row)["country_code"] == "GR"

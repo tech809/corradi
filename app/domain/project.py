@@ -226,6 +226,9 @@ def is_online_only(location: str | None) -> bool:
     return any(re.search(rf"\b{hint}\b", folded) for hint in _ONLINE_HINTS)
 
 
+ISO_ALIASES = {"EL": "GR", "UK": "GB"}
+
+
 def make_hash(title: str | None, country_code: str | None, start_date: date | None) -> str:
     content = f"{title or ''}{country_code or ''}{start_date or ''}"
     return hashlib.md5(content.encode()).hexdigest()
@@ -503,7 +506,9 @@ def normalize(
 
     # country en mayúsculas alpha-2 si parece un código
     cc = (fields.get("country_code") or fields.get("country") or "")
-    out["country_code"] = cc.strip().upper()[:2] or None
+    cc = cc.strip().upper()[:2]
+    # Erasmus+ usa EL (Grecia) y UK; el resto del sistema (banderas, nombres) espera ISO.
+    out["country_code"] = ISO_ALIASES.get(cc, cc) or None
 
     organiser = fields.get("organiser_name")
     out["organiser_name"] = organiser.strip() if isinstance(organiser, str) and organiser.strip() else None
