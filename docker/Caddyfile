@@ -21,8 +21,10 @@
 	# además de no estar montado en la app.
 	# App móvil: /api/push/register y /unregister son escritura, pero sin sesión a propósito
 	# (la app no tiene cuentas): solo aceptan tokens de Expo válidos y van con rate-limit por
-	# IP en la app. /.well-known/* son los ficheros de enlaces universales / App Links.
-	@publico path / /mapa /corradi-erasmus /organizaciones /guia /proyecto/* /oportunidades/* /manifest.webmanifest /sw.js /og.png /assets/* /media/opportunities/* /api/map /api/top /api/visit /api/click /api/interaction /api/chat /api/chat/status /api/application-assistant /api/sending-organisations /api/stats /health /opportunities /opportunities/* /ig/* /share/* /fonts/* /robots.txt /sitemap.xml /estadisticas /quienes-somos /mapa/ /privacidad-app /api/push/register /api/push/unregister /.well-known/apple-app-site-association /.well-known/assetlinks.json
+	# IP en la app. /api/organisations/kudos (votos 👍/👎 sin login) también es escritura
+	# sin sesión a propósito: solo recuentos, con límite por dispositivo y por IP en la app.
+	# /.well-known/* son los ficheros de enlaces universales / App Links.
+	@publico path / /mapa /corradi-erasmus /organizaciones /guia /proyecto/* /oportunidades/* /manifest.webmanifest /sw.js /og.png /assets/* /media/opportunities/* /api/map /api/top /api/visit /api/click /api/interaction /api/chat /api/chat/status /api/application-assistant /api/sending-organisations /api/organisations/by-name /api/organisations/kudos /api/stats /health /opportunities /opportunities/* /ig/* /share/* /fonts/* /robots.txt /sitemap.xml /estadisticas /quienes-somos /mapa/ /privacidad-app /api/push/register /api/push/unregister /.well-known/apple-app-site-association /.well-known/assetlinks.json
 	handle @publico {
 		reverse_proxy api:8000
 	}

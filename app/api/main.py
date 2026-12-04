@@ -265,21 +265,42 @@ async def sending_organisations(response: Response) -> dict[str, Any]:
     """Directorio de contacto; no presupone que cada entidad acepte enviar a cualquiera.
 
     Incluye los agradecimientos anónimos de cada entidad (`kudos` y su desglose)."""
-    rows = directory.load()
-    if not rows:
+    if not directory.load():
         raise HTTPException(status_code=503, detail="Directory unavailable")
+    try:
+        organisers = await repo.organiser_breakdown(limit=1000)
+    except Exception:  # sin BD el directorio sigue sirviéndose, sin oportunidades enlazadas
+        organisers = []
     kudos = await repo.org_kudos_summary()
     results = []
-    for row in rows:
+    for row in directory.with_organisers(organisers):
         reasons = kudos.get(row["key"], {})
-        results.append({**row, "kudos": sum(reasons.values()), "kudos_reasons": reasons})
-    # Corto: los agradecimientos tienen que verse casi al momento.
+        row.pop("last_ka2", None)  # largo y no lo usa la página: aligera la respuesta
+        row["topics"] = "; ".join(row["topics"].split(";")[:3]).strip() if row["topics"] else ""
+        results.append({**row, **_kudo_totals(reasons)})
+    # Corto: los votos tienen que verse casi al momento.
     response.headers["Cache-Control"] = "public, max-age=60"
     return {"count": len(results), "results": results}
 
 
-# Agradecimientos sin login. Antiabuso sin pedir nada a la persona:
-#  - en el navegador, un agradecimiento por organización (localStorage);
+def _kudo_totals(reasons: dict[str, int]) -> dict[str, Any]:
+    up = {k: v for k, v in reasons.items() if k != "down"}
+    return {"kudos": sum(up.values()), "kudos_down": reasons.get("down", 0), "kudos_reasons": up}
+
+
+@app.get("/api/organisations/by-name")
+async def organisation_by_name(response: Response, name: str = Query(..., min_length=2, max_length=200)) -> dict[str, Any]:
+    """Para la ficha de una oportunidad: su organización en el directorio y sus votos."""
+    key = directory.key_for_name(name)
+    if not key:
+        raise HTTPException(status_code=404)
+    reasons = (await repo.org_kudos_summary()).get(key, {})
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return {"key": key, "name": name, **_kudo_totals(reasons)}
+
+
+# Votos sin login (👍 con motivo opcional, o 👎 solo emoticono). Antiabuso sin pedir nada:
+#  - en el navegador, un voto por organización (localStorage);
 #  - en el servidor, en memoria (no se guarda la IP): 1 por organización e IP cada 24 h y
 #    un máximo diario por IP, holgado para wifis compartidas de asociaciones o campus.
 _kudo_hits: dict[str, list[float]] = {}
@@ -297,7 +318,12 @@ class KudoRequest(BaseModel):
 @app.post("/api/organisations/kudos")
 async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str, Any]:
     if not directory.exists(payload.key):
-        raise HTTPException(status_code=404, detail="Unknown organisation")
+        try:
+            directory.with_organisers(await repo.organiser_breakdown(limit=1000))
+        except Exception:
+            pass
+        if not directory.exists(payload.key):
+            raise HTTPException(status_code=404, detail="Unknown organisation")
     if payload.reason not in repo.KUDO_REASONS:
         raise HTTPException(status_code=422, detail="Unknown reason")
     ip = _client_ip(request)

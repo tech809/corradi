@@ -36,7 +36,8 @@ COUNTRY_ES = {
     "Sweden": "Suecia", "Switzerland": "Suiza", "Turkey": "Turquía", "Türkiye": "Turquía",
     "Ukraine": "Ucrania", "United Kingdom": "Reino Unido", "UK": "Reino Unido",
     "Egypt": "Egipto", "Jordan": "Jordania", "Lebanon": "Líbano", "Morocco": "Marruecos",
-    "Tunisia": "Túnez", "Palestine": "Palestina", "Israel": "Israel", "Algeria": "Argelia",
+    "Tunisia": "Túnez", "Turkiye": "Turquía", "Ukrania": "Ucrania", "Bosnia": "Bosnia y Herzegovina",
+    "Macedonia": "Macedonia del Norte", "Aruba": "Países Bajos", "Palestine": "Palestina", "Israel": "Israel", "Algeria": "Argelia",
 }
 
 _OID_RE = re.compile(r"^E\d{8}$", re.I)
@@ -61,6 +62,16 @@ def _rows_from_csv(path: Path) -> dict[str, list[list[str]]]:
     return {"ESC" if "esc" in path.stem.lower() else "Organizaciones": rows}
 
 
+def _country(raw: str) -> tuple[str, str]:
+    """«Turkey (Hatay)» -> («Turquía», «Hatay»); quita «¿?» de dudas. Devuelve (país, ciudad)."""
+    raw = raw.strip().strip("¿?").strip()
+    city = ""
+    m = re.match(r"^(.*?)\s*\((.+?)\)\s*\??$", raw)
+    if m:
+        raw, city = m.group(1).strip(), m.group(2).strip()
+    return COUNTRY_ES.get(raw, raw), city
+
+
 def _int(value: str) -> str:
     try:
         return str(int(float(value or 0)))
@@ -80,16 +91,17 @@ def convert(sheets: dict[str, list[list[str]]]) -> list[dict[str, str]]:
 
         for row in rows[1:]:
             name = col(row, "Nombre")
-            if not name:
+            country, extra_city = _country(col(row, "País"))
+            # Filas separadoras de la hoja («▼ NO HEMOS TRABAJADO»...) no son entidades.
+            if not name or not country or country.startswith("▼") or name.startswith("▼"):
                 continue
             oid = col(row, "OID").upper()
             oid = oid if _OID_RE.match(oid) else ""
-            country = col(row, "País")
             note = _PUBLIC_ACTION_RE.match(col(row, "Comentarios"))
             item = {
-                "country": COUNTRY_ES.get(country, country),
-                "name": re.sub(r"\s+", " ", name),
-                "city": col(row, "Ciudad"),
+                "country": country,
+                "name": re.sub(r"\s+", " ", name).strip('"“”«» '),
+                "city": col(row, "Ciudad") or extra_city,
                 "oid": oid,
                 "actions": note.group(1).strip() if note else "",
                 "ka2_coordinated": _int(col(row, "KA2 coordinados")),

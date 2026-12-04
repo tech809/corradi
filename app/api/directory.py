@@ -145,4 +145,57 @@ def load() -> list[dict[str, Any]]:
 
 def exists(key: str) -> bool:
     load()
-    return key in _cache["by_key"]
+    return key in _cache["by_key"] or key in _organiser_keys
+
+
+# Organizaciones que publican oportunidades en Corradi (`projects.organiser_name`). Si ya
+# están en el directorio se enlazan; si no, se crean al vuelo como entidad nueva.
+_organiser_keys: set[str] = set()
+
+
+def _find(name: str) -> dict[str, Any] | None:
+    load()
+    wanted = slug(name)
+    if not wanted:
+        return None
+    for row in _cache["by_key"].values():
+        if slug(row["name"]) == wanted:
+            return row
+    return None
+
+
+def key_for_name(name: str) -> str | None:
+    """Clave de directorio de un `organiser_name` (exista ya o se cree al vuelo)."""
+    if not slug(name):
+        return None
+    found = _find(name)
+    return found["key"] if found else _key(name, None)
+
+
+def with_organisers(organisers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Copia del directorio con las oportunidades de cada organizador enlazadas."""
+    rows = [dict(r, opportunities=0, open_opportunities=0, projects=[]) for r in load()]
+    index = {r["key"]: r for r in rows}
+    for org in organisers:
+        name = (org.get("organiser_name") or "").strip()
+        key = key_for_name(name)
+        if not key:
+            continue
+        row = index.get(key)
+        if row is None:
+            row = {
+                "key": key, "id": len(rows) + 1, "name": name, "country": "", "location": "",
+                "actions": "Publica oportunidades en Corradi", "oid": None, "email": None,
+                "source_url": None, "contact_url": None, "ka2_coordinated": 0, "ka2_partner": 0,
+                "topics": "", "last_ka2": "", "esc": False, "network": False,
+                "opportunities": 0, "open_opportunities": 0, "projects": [],
+            }
+            rows.append(row)
+            index[key] = row
+        _organiser_keys.add(key)
+        row["opportunities"] += int(org.get("total") or 0)
+        row["open_opportunities"] += int(org.get("open_n") or 0)
+        for p in (org.get("projects") or [])[:6]:
+            row["projects"].append({"identifier": p.get("identifier"), "title": p.get("title"),
+                                    "open": p.get("status") == "open"})
+    return rows

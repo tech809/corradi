@@ -118,3 +118,30 @@ def test_kudo_daily_cap_per_ip(client, monkeypatch):
     assert http.post("/api/organisations/kudos", json={"key": "e10407924"}).status_code == 200
     assert http.post("/api/organisations/kudos", json={"key": "e10000001"}).status_code == 200
     assert http.post("/api/organisations/kudos", json={"key": "n-otra-entidad"}).status_code == 429
+
+
+def test_thumbs_down_is_counted_apart(client):
+    http, store = client
+    assert http.post("/api/organisations/kudos", json={"key": "e10407924", "reason": "down"}).status_code == 200
+    r1 = next(r for r in http.get("/api/sending-organisations").json()["results"] if r["key"] == "e10407924")
+    assert (r1["kudos"], r1["kudos_down"]) == (0, 1)
+
+
+def test_opportunity_organisers_are_linked_or_created(client, monkeypatch):
+    http, _ = client
+
+    async def breakdown(limit=200):
+        return [
+            {"organiser_name": "R1 YOUTH", "total": 3, "open_n": 1,
+             "projects": [{"identifier": "2026-0001", "title": "YE Riga", "status": "open"}]},
+            {"organiser_name": "Asociación Nueva", "total": 1, "open_n": 0, "projects": []},
+        ]
+
+    monkeypatch.setattr(repo, "organiser_breakdown", breakdown)
+    rows = {r["key"]: r for r in http.get("/api/sending-organisations").json()["results"]}
+    assert rows["e10407924"]["opportunities"] == 3
+    assert rows["e10407924"]["projects"][0]["identifier"] == "2026-0001"
+    assert rows["n-asociacion-nueva"]["opportunities"] == 1
+    assert http.post("/api/organisations/kudos", json={"key": "n-asociacion-nueva"}).status_code == 200
+    body = http.get("/api/organisations/by-name", params={"name": "r1 youth"}).json()
+    assert body["key"] == "e10407924"

@@ -1349,7 +1349,8 @@ async def purge_push_tickets(before: datetime) -> int:
 
 
 # ── Agradecimientos a organizaciones (/organizaciones) ───────────────────────────────────
-KUDO_REASONS = ("general", "comunicacion", "organizacion", "acogida", "apoyo")
+KUDO_REASONS = ("general", "comunicacion", "organizacion", "acogida", "apoyo", "down")
+# «down» es el pulgar abajo: solo un emoticono, sin texto ni motivo.
 
 
 async def change_org_kudo(org_key: str, reason: str, delta: int) -> None:
