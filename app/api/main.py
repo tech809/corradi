@@ -269,10 +269,29 @@ _DIRECTORY_TTL = 60
 
 async def _directory_results() -> list[dict[str, Any]]:
     """Directorio completo con oportunidades y votos, en caché 60 s: con ~5.000 entidades
-    no tiene sentido recalcularlo (consulta agregada + fusión) en cada visita."""
+    no tiene sentido recalcularlo (consulta agregada + fusión) en cada visita. Pasado ese
+    minuto se sirve la copia anterior al instante y se recalcula en segundo plano."""
     now = time.monotonic()
-    if _directory_cache["results"] is not None and now - _directory_cache["at"] < _DIRECTORY_TTL:
-        return _directory_cache["results"]
+    cached = _directory_cache["results"]
+    if cached is not None:
+        if now - _directory_cache["at"] >= _DIRECTORY_TTL and not _directory_cache.get("refreshing"):
+            _directory_cache["refreshing"] = True
+            asyncio.create_task(_refresh_directory())
+        return cached
+    return await _build_directory()
+
+
+async def _refresh_directory() -> None:
+    try:
+        await _build_directory()
+    except Exception:
+        pass
+    finally:
+        _directory_cache["refreshing"] = False
+
+
+async def _build_directory() -> list[dict[str, Any]]:
+    now = time.monotonic()
     if not directory.load():
         raise HTTPException(status_code=503, detail="Directory unavailable")
     try:
@@ -356,7 +375,7 @@ async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str,
         if now - _kudo_given.get(pair, -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
             await repo.change_org_kudo(payload.key, payload.reason, -1)
             _kudo_given.pop(pair, None)
-            _directory_cache["results"] = None
+            _directory_cache["at"] = 0.0
         return {"ok": True}
     if now - _kudo_given.get(pair, -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
         return {"ok": True, "duplicate": True}
@@ -368,7 +387,7 @@ async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str,
             del _kudo_given[old]
     _kudo_given[pair] = now
     await repo.change_org_kudo(payload.key, payload.reason, 1)
-    _directory_cache["results"] = None
+    _directory_cache["at"] = 0.0
     return {"ok": True}
 
 

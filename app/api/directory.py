@@ -25,7 +25,7 @@ SPAIN_CSV = _DOCS / "asociaciones_erasmus_juventud_contactos.csv"
 PARTNERS_CSV = _DOCS / "partners_directory.csv"
 
 _OID_RE = re.compile(r"^E\d{8}$", re.I)
-_cache: dict[str, Any] = {"stamp": None, "rows": [], "by_key": {}}
+_cache: dict[str, Any] = {"stamp": None, "rows": [], "by_key": {}, "by_slug": {}}
 
 
 def slug(value: str) -> str:
@@ -139,7 +139,10 @@ def load() -> list[dict[str, Any]]:
     rows = sorted(by_key.values(), key=lambda r: (r["country"] != "España", r["country"], r["name"].lower()))
     for index, row in enumerate(rows, start=1):
         row["id"] = index
-    _cache.update(stamp=stamp, rows=rows, by_key=by_key)
+    by_slug: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        by_slug.setdefault(slug(row["name"]), row)
+    _cache.update(stamp=stamp, rows=rows, by_key=by_key, by_slug=by_slug)
     return rows
 
 
@@ -155,13 +158,8 @@ _organiser_keys: set[str] = set()
 
 def _find(name: str) -> dict[str, Any] | None:
     load()
-    wanted = slug(name)
-    if not wanted:
-        return None
-    for row in _cache["by_key"].values():
-        if slug(row["name"]) == wanted:
-            return row
-    return None
+    # Índice por nombre: recorrer las ~5.000 entidades por cada organizador costaba ~10 s.
+    return _cache["by_slug"].get(slug(name)) if slug(name) else None
 
 
 def key_for_name(name: str) -> str | None:
