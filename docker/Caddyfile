@@ -23,8 +23,10 @@
 	# (la app no tiene cuentas): solo aceptan tokens de Expo válidos y van con rate-limit por
 	# IP en la app. /api/organisations/kudos (votos 👍/👎 sin login) también es escritura
 	# sin sesión a propósito: solo recuentos, con límite por dispositivo y por IP en la app.
+	# /api/organisations/comments(/report): comentarios públicos sin login, con límite por
+	# IP en memoria, sin enlaces, aviso a los admins y autoocultado por denuncias.
 	# /.well-known/* son los ficheros de enlaces universales / App Links.
-	@publico path / /mapa /corradi-erasmus /organizaciones /guia /proyecto/* /oportunidades/* /manifest.webmanifest /sw.js /og.png /assets/* /media/opportunities/* /api/map /api/top /api/visit /api/click /api/interaction /api/chat /api/chat/status /api/application-assistant /api/sending-organisations /api/organisations/by-name /api/organisations/kudos /api/stats /health /opportunities /opportunities/* /ig/* /share/* /fonts/* /robots.txt /sitemap.xml /estadisticas /quienes-somos /mapa/ /privacidad-app /api/push/register /api/push/unregister /.well-known/apple-app-site-association /.well-known/assetlinks.json
+	@publico path / /mapa /corradi-erasmus /organizaciones /guia /proyecto/* /oportunidades/* /manifest.webmanifest /sw.js /og.png /assets/* /media/opportunities/* /api/map /api/top /api/visit /api/click /api/interaction /api/chat /api/chat/status /api/application-assistant /api/sending-organisations /api/organisations/by-name /api/organisations/kudos /api/organisations/comments /api/organisations/comments/report /api/stats /health /opportunities /opportunities/* /ig/* /share/* /fonts/* /robots.txt /sitemap.xml /estadisticas /quienes-somos /mapa/ /privacidad-app /api/push/register /api/push/unregister /.well-known/apple-app-site-association /.well-known/assetlinks.json
 	handle @publico {
 		reverse_proxy api:8000
 	}

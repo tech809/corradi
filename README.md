@@ -655,3 +655,12 @@ En una base ya existente:
 ```bash
 docker exec -i corradi-db psql -U corradi -d corradi < db/migrations/0030_organisation_kudos.sql
 ```
+
+### Comentarios en organizaciones
+
+Cualquiera puede comentar una organización sin registro (3-600 caracteres, sin enlaces,
+nombre opcional). Límite en memoria por IP: 1 por organización al día, 3/hora, 10/día. Cada
+comentario llega a los admins por Telegram con la orden SQL para ocultarlo, y se oculta solo a
+las 3 denuncias. Migración: `db/migrations/0032_organisation_comments.sql`.
+Las entidades duplicadas del mismo país (mismo nombre sin forma jurídica y sin OID distintos)
+se fusionan al cargar el directorio; la clave antigua queda como alias de votos y comentarios.
