@@ -21,7 +21,9 @@ body.atlas-organisations .grid{gap:14px}
 body.atlas-organisations .card{position:relative;padding:18px 20px 16px;border-radius:12px;transition:border-color .18s ease,box-shadow .18s ease}
 body.atlas-organisations .card:hover{border-color:#bfb39f;box-shadow:0 8px 24px rgba(38,53,40,.07)}
 body.atlas-organisations .card-top{display:flex;justify-content:flex-end;min-height:24px;margin-bottom:6px}
-body.atlas-organisations .seal{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:99px;background:#e3efe4;color:#2c6b40;font-size:11px;font-weight:800;white-space:nowrap}
+body.atlas-organisations .seal{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid #b9cdb9;border-radius:4px;background:transparent;color:#2f5e3c;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}body.atlas-organisations .seal::before{content:"";width:6px;height:6px;border-radius:50%;background:#3d8a57}
+body.atlas-organisations .web{align-self:flex-start;margin:0 0 14px;padding:7px 12px;border:1px solid var(--atlas-ink);border-radius:4px;color:var(--atlas-ink);font-size:12px;font-weight:700;text-decoration:none}body.atlas-organisations .web:hover{background:var(--atlas-ink);color:#fff}
+body.atlas-organisations .opps+.web{margin-top:-4px}
 body.atlas-organisations .card h2{margin:0 0 6px;font:400 22px/1.18 Georgia,serif}
 body.atlas-organisations .place{margin:0 0 14px;color:var(--atlas-muted);font-size:13px}
 body.atlas-organisations .opps{display:inline-flex;gap:4px;align-self:flex-start;margin:0 0 14px;color:var(--atlas-clay);font-size:13px;font-weight:800;text-decoration:none}
@@ -46,9 +48,10 @@ let all=[],shown=60;const $=s=>document.querySelector(s),esc=v=>{const n=documen
 const STORE='corradi_kudos_v1',mine=JSON.parse(localStorage.getItem(STORE)||'{}');function save(){localStorage.setItem(STORE,JSON.stringify(mine))}
 function send(key,reason,undo){return fetch('/api/organisations/kudos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,reason,undo})}).then(r=>r.ok)}
 function card(o){const m=mine[o.key],n=o.kudos||0,d=o.kudos_down||0,up=!!m&&m!=='down';
-const seal=n?'<span class="seal">💚 Con feedback positivo</span>':'';
+const seal=n?'<span class="seal">Valoración positiva</span>':'';
+const web=/^https?:\/\//i.test(o.contact_url||'')?`<a class="web" href="${esc(o.contact_url)}" target="_blank" rel="noopener">Visitar web <span aria-hidden="true">↗</span></a>`:'';
 const opp=o.opportunities?`<button type="button" class="opps" data-opps>${o.opportunities} ${o.opportunities==1?'oportunidad':'oportunidades'} en Corradi <span aria-hidden="true">→</span></button>`:'';
-return `<article class="card" data-key="${esc(o.key)}"><div class="card-top">${seal}</div><h2>${esc(o.name)}</h2><p class="place">${esc(o.country||'Europa')}</p>${opp}
+return `<article class="card" data-key="${esc(o.key)}"><div class="card-top">${seal}</div><h2>${esc(o.name)}</h2><p class="place">${esc(o.country||'Europa')}</p>${opp}${web}
 <div class="thanks"><span class="rate">Valora</span><button type="button" class="vote up${up?' on':''}" data-vote="up" aria-pressed="${up}" aria-label="Me gusta">👍 <b>${n}</b></button><button type="button" class="vote down${m==='down'?' on':''}" data-vote="down" aria-pressed="${m==='down'}" aria-label="No me gusta">👎 <b>${d}</b></button><button type="button" class="vote comm" data-comments aria-label="Comentarios">💬 <b>${o.comments||0}</b></button></div></article>`}
 function filtered(){const q=$('#search').value.trim().toLowerCase(),loc=$('#location').value,act=$('#action').value,sort=$('#sort').value;
 let rows=all.filter(o=>(!q||[o.name,o.location,o.country,o.actions,o.oid,o.topics].join(' ').toLowerCase().includes(q))&&(!loc||o.country===loc)&&(!act||(act==='ka2'?(o.ka2_coordinated||o.ka2_partner):act==='esc'?o.esc:act==='kudos'?o.kudos>0:act==='opps'?o.opportunities>0:(o.actions||'').includes(act))));
