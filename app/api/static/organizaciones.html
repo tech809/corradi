@@ -10,36 +10,49 @@
 </style>
 <link rel="stylesheet" href="/assets/atlas-theme.css?v=20261106a">
 <link rel="stylesheet" href="/assets/site-nav.css?v=20261105e"><style>
-/* Tarjetas de organización: solo lo esencial (nombre, país, oportunidades y valoración). */
-body.atlas-organisations .hero{padding:72px 0 88px}
-body.atlas-organisations .hero h1{max-width:720px;font-size:clamp(40px,5.2vw,66px)}
-body.atlas-organisations .hero p{max-width:560px;font-size:16px}
-body.atlas-organisations .filters{padding:8px;gap:6px;border-radius:12px;box-shadow:0 10px 30px rgba(38,53,40,.07)}
-body.atlas-organisations .meta{margin:34px 2px 14px}
-body.atlas-organisations .meta strong{font:400 28px Georgia,serif;letter-spacing:-.03em}
-body.atlas-organisations .grid{gap:14px}
-body.atlas-organisations .card{position:relative;padding:18px 20px 16px;border-radius:12px;transition:border-color .18s ease,box-shadow .18s ease}
-body.atlas-organisations .card:hover{border-color:#bfb39f;box-shadow:0 8px 24px rgba(38,53,40,.07)}
-body.atlas-organisations .card-top{display:flex;justify-content:flex-end;min-height:24px;margin-bottom:6px}
-body.atlas-organisations .seal{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid #b9cdb9;border-radius:4px;background:transparent;color:#2f5e3c;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}body.atlas-organisations .seal::before{content:"";width:6px;height:6px;border-radius:50%;background:#3d8a57}
-body.atlas-organisations .web{align-self:flex-start;margin:0 0 14px;padding:7px 12px;border:1px solid var(--atlas-ink);border-radius:4px;color:var(--atlas-ink);font-size:12px;font-weight:700;text-decoration:none}body.atlas-organisations .web:hover{background:var(--atlas-ink);color:#fff}
-body.atlas-organisations .opps+.web{margin-top:-4px}
-body.atlas-organisations .card h2{margin:0 0 6px;font:400 22px/1.18 Georgia,serif}
-body.atlas-organisations .place{margin:0 0 14px;color:var(--atlas-muted);font-size:13px}
-body.atlas-organisations .opps{display:inline-flex;gap:4px;align-self:flex-start;margin:0 0 14px;color:var(--atlas-clay);font-size:13px;font-weight:800;text-decoration:none}
+/* Directorio de organizaciones: buscador grande, pestañas de filtro y tarjetas con banda de color. */
+body.atlas-organisations header{background:linear-gradient(135deg,#2f4a33,#263528);color:#fff}
+body.atlas-organisations .hero{padding:64px 0 96px;text-align:center}
+body.atlas-organisations .hero h1{max-width:none;margin:0 0 12px;color:#fff;font:400 clamp(40px,5.4vw,64px)/1.02 Georgia,serif;letter-spacing:-.05em}
+body.atlas-organisations .hero p{max-width:none;margin:0 0 28px;color:#cdd5c6;font-size:17px}
+body.atlas-organisations .search{display:flex;align-items:center;max-width:740px;margin:auto;padding:6px;border-radius:99px;background:#fff;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+body.atlas-organisations .search input{flex:1;min-width:0;min-height:50px;padding:0 22px;border:0;border-radius:99px;background:transparent;font-size:16px;outline:0}
+body.atlas-organisations .search select{width:auto;min-width:190px;min-height:44px;border:0;border-left:1px solid var(--atlas-rule);border-radius:0;background-color:transparent}
+body.atlas-organisations .search button{flex:none;min-height:50px;padding:0 28px;border:0;border-radius:99px;background:var(--atlas-clay);color:#fff;font:800 14px Manrope,system-ui,sans-serif;cursor:pointer}
+body.atlas-organisations .search button:hover{background:#94472f}
+body.atlas-organisations .shell{margin-top:-26px}
+body.atlas-organisations .tabs{position:relative;z-index:2;display:flex;gap:4px;width:max-content;max-width:100%;margin:0 auto;padding:6px;overflow-x:auto;border:1px solid var(--atlas-rule);border-radius:99px;background:var(--atlas-white);box-shadow:0 8px 22px rgba(38,53,40,.1);scrollbar-width:none}
+body.atlas-organisations .tabs::-webkit-scrollbar{display:none}
+body.atlas-organisations .tab{flex:none;padding:10px 17px;border:0;border-radius:99px;background:none;color:var(--atlas-ink);font:700 13px Manrope,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+body.atlas-organisations .tab:hover{background:#efe6d6}
+body.atlas-organisations .tab.on{background:var(--atlas-ink);color:#fff}
+body.atlas-organisations .meta{flex-direction:row;align-items:center;justify-content:space-between;margin:32px 2px 16px;color:var(--atlas-muted)}
+body.atlas-organisations .meta strong{margin-right:4px;font:400 26px Georgia,serif;letter-spacing:-.03em;color:var(--atlas-ink)}
+body.atlas-organisations .meta select{width:auto;min-height:40px;padding:0 40px 0 16px;border:1px solid var(--atlas-rule);border-radius:99px;background-color:var(--atlas-white)}
+body.atlas-organisations .grid{gap:18px}
+body.atlas-organisations .card{padding:0;overflow:hidden;border-radius:18px;transition:transform .18s ease,box-shadow .18s ease}
+body.atlas-organisations .card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(38,53,40,.12)}
+body.atlas-organisations .band{display:flex;justify-content:space-between;align-items:flex-start;height:70px;padding:14px 16px;background:var(--c)}
+body.atlas-organisations .flag{width:34px;height:24px;border-radius:5px;object-fit:cover;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+body.atlas-organisations .seal{padding:4px 11px;border-radius:99px;background:#fff;color:#2f6b45;font-size:11px;font-weight:800;white-space:nowrap}
+body.atlas-organisations .body{display:flex;flex:1;flex-direction:column;padding:16px 18px 18px}
+body.atlas-organisations .card h2{margin:0 0 4px;font:400 22px/1.15 Georgia,serif}
+body.atlas-organisations .place{margin:0 0 12px;color:var(--atlas-muted);font-size:13px}
+body.atlas-organisations .opps{align-self:flex-start;margin:0 0 12px;color:var(--atlas-clay);font-size:13px;font-weight:800;text-decoration:none}
 body.atlas-organisations .opps:hover{text-decoration:underline}
-body.atlas-organisations .thanks{margin-top:auto;padding-top:14px;border-top:1px solid var(--atlas-rule);gap:6px}
-body.atlas-organisations .rate{margin-right:4px;color:var(--atlas-muted);font-size:12px;font-weight:700}
-body.atlas-organisations .vote{min-height:32px;padding:5px 11px;border:1px solid var(--atlas-rule);background:transparent;font-size:12px}
-body.atlas-organisations .vote:hover{border-color:#a99d89;background:#fff}
+body.atlas-organisations .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:14px;border-top:1px solid var(--atlas-rule)}
+body.atlas-organisations .thanks{margin:0;gap:4px}
+body.atlas-organisations .vote{min-height:32px;padding:5px 10px;border:1px solid var(--atlas-rule);background:#fff;font-size:12px}
 body.atlas-organisations .vote b{color:var(--atlas-ink)}
-body.atlas-organisations .vote.up.on{background:#3d8a57;border-color:#3d8a57}
+body.atlas-organisations .vote.up.on{background:#2f6b45;border-color:#2f6b45}body.atlas-organisations .vote.up.on b{color:#fff}
 body.atlas-organisations .vote.down.on{background:#f1ddd6;border-color:#d7a596}
+body.atlas-organisations .web{padding:8px 14px;border-radius:99px;background:#f0c9a8;color:#5a2a1b;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
+body.atlas-organisations .web:hover{background:#e8b48a}
 body.atlas-organisations .more{border-color:var(--atlas-rule);background:var(--atlas-white)}
-@media(max-width:580px){body.atlas-organisations .card-top:empty{min-height:0;margin:0}}
+@media(max-width:580px){body.atlas-organisations .hero{padding:44px 0 84px}body.atlas-organisations .search{flex-wrap:wrap;border-radius:20px;gap:4px}body.atlas-organisations .search input{flex-basis:100%}body.atlas-organisations .search select{flex:1;border-left:0;border-top:1px solid var(--atlas-rule)}body.atlas-organisations .tabs{width:auto;border-radius:16px}}
 </style></head>
-<body class="atlas atlas-organisations"><div id="site-nav"></div><script src="/assets/site-nav.js?v=20261205a"></script><header><div class="wrap hero"><small>Red Erasmus+ Juventud</small><h1>Encuentra una organización. Valora cómo te fue.</h1><p>Miles de entidades Erasmus+ Juventud de toda Europa. Búscalas por país y cuenta cómo te fue con un 👍 o un 👎, sin registrarte.</p></div></header>
-<main class="wrap shell"><div class="filters"><input id="search" type="search" placeholder="Nombre, ciudad o provincia…" aria-label="Buscar organización"><select id="location" aria-label="Filtrar por país"><option value="">Todos los países</option></select><select id="action" aria-label="Filtrar por acción"><option value="">Todo tipo de actividad</option><option>KA151</option><option>KA152</option><option>KA153</option><option>KA154</option><option>KA155</option><option>KA210</option><option>KA220</option><option value="ka2">Con experiencia KA2</option><option value="esc">Cuerpo Europeo de Solidaridad</option><option value="kudos">Con feedback positivo 💚</option><option value="opps">Publican en Corradi</option></select><select id="sort" aria-label="Ordenar"><option value="kudos">Mejor valoradas primero</option><option value="name">A–Z</option><option value="ka2">Más experiencia KA2</option></select></div><div class="meta"><div><strong id="count">—</strong><br>entidades encontradas</div></div><div class="grid" id="grid"><div class="empty">Cargando organizaciones…</div></div></main>
+<body class="atlas atlas-organisations"><div id="site-nav"></div><script src="/assets/site-nav.js?v=20261205a"></script><header><div class="wrap hero"><h1>Encuentra una organización</h1><p>Miles de entidades Erasmus+ Juventud de toda Europa.</p><form class="search" id="search-form" role="search"><input id="search" type="search" placeholder="Nombre o ciudad…" aria-label="Buscar organización" autocomplete="off"><select id="location" aria-label="Filtrar por país"><option value="">Todos los países</option></select><button type="submit">Buscar</button></form></div></header>
+<main class="wrap shell"><div class="tabs" role="toolbar" aria-label="Filtrar organizaciones"><button type="button" class="tab on" data-f="" aria-pressed="true">Todas</button><button type="button" class="tab" data-f="kudos" aria-pressed="false">Valoración positiva</button><button type="button" class="tab" data-f="opps" aria-pressed="false">Publican en Corradi</button><button type="button" class="tab" data-f="esc" aria-pressed="false">Cuerpo Europeo de Solidaridad</button><button type="button" class="tab" data-f="ka2" aria-pressed="false">Experiencia KA2</button></div><div class="meta"><div><strong id="count">—</strong> entidades</div><select id="sort" aria-label="Ordenar"><option value="kudos">Mejor valoradas</option><option value="name">A–Z</option><option value="ka2">Más experiencia KA2</option></select></div><div class="grid" id="grid"><div class="empty">Cargando organizaciones…</div></div></main>
 <dialog id="opps-dialog"><button type="button" id="opps-close" aria-label="Cerrar" onclick="this.closest('dialog').close()">×</button><h3 id="opps-title"></h3><ul id="opps-list"></ul><p id="opps-more"></p></dialog>
 <dialog id="comm-dialog"><button type="button" class="dlg-close" aria-label="Cerrar" onclick="this.closest('dialog').close()">×</button><h3 id="comm-title"></h3><ul id="comm-list"></ul><form id="comm-form"><textarea id="comm-body" maxlength="600" minlength="3" rows="3" required placeholder="¿Cómo fue tu experiencia con esta organización?"></textarea><div class="comm-row"><input id="comm-name" maxlength="40" placeholder="Tu nombre (opcional)"><button type="submit" id="comm-send">Publicar</button></div><p class="comm-note">Público y sin registro. Sé respetuoso, sin enlaces ni datos personales de nadie.</p><p id="comm-msg" role="status"></p></form></dialog>
 <div id="site-footer"></div>
@@ -47,13 +60,17 @@ body.atlas-organisations .more{border-color:var(--atlas-rule);background:var(--a
 let all=[],shown=60;const $=s=>document.querySelector(s),esc=v=>{const n=document.createElement('div');n.textContent=v==null?'':String(v);return n.innerHTML};
 const STORE='corradi_kudos_v1',mine=JSON.parse(localStorage.getItem(STORE)||'{}');function save(){localStorage.setItem(STORE,JSON.stringify(mine))}
 function send(key,reason,undo){return fetch('/api/organisations/kudos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,reason,undo})}).then(r=>r.ok)}
-function card(o){const m=mine[o.key],n=o.kudos||0,d=o.kudos_down||0,up=!!m&&m!=='down';
+const FLAGS={"Albania":"al","Alemania":"de","Armenia":"am","Austria":"at","Azerbaiyán":"az","Bosnia y Herzegovina":"ba","Bulgaria":"bg","Bélgica":"be","Chequia":"cz","República Checa":"cz","Chipre":"cy","Croacia":"hr","Dinamarca":"dk","Eslovaquia":"sk","Eslovenia":"si","España":"es","Estonia":"ee","Finlandia":"fi","Francia":"fr","Georgia":"ge","Grecia":"gr","Hungría":"hu","Irlanda":"ie","Islandia":"is","Italia":"it","Kosovo":"xk","Letonia":"lv","Liechtenstein":"li","Lituania":"lt","Luxemburgo":"lu","Macedonia del Norte":"mk","Malta":"mt","Moldavia":"md","Montenegro":"me","Noruega":"no","Países Bajos":"nl","Polonia":"pl","Portugal":"pt","Reino Unido":"gb","Rumanía":"ro","Serbia":"rs","Suecia":"se","Suiza":"ch","Turquía":"tr","Ucrania":"ua"};
+const BANDS=['#c97a5c','#6f9a76','#6e93ad','#d1a74f','#9a7fa6','#7fa89a'];
+function band(name){let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return BANDS[h%BANDS.length]}
+function card(o){const m=mine[o.key],n=o.kudos||0,d=o.kudos_down||0,up=!!m&&m!=='down',f=FLAGS[o.country];
 const seal=n?'<span class="seal">Valoración positiva</span>':'';
-const web=/^https?:\/\//i.test(o.contact_url||'')?`<a class="web" href="${esc(o.contact_url)}" target="_blank" rel="noopener">Visitar web <span aria-hidden="true">↗</span></a>`:'';
-const opp=o.opportunities?`<button type="button" class="opps" data-opps>${o.opportunities} ${o.opportunities==1?'oportunidad':'oportunidades'} en Corradi <span aria-hidden="true">→</span></button>`:'';
-return `<article class="card" data-key="${esc(o.key)}"><div class="card-top">${seal}</div><h2>${esc(o.name)}</h2><p class="place">${esc(o.country||'Europa')}</p>${opp}${web}
-<div class="thanks"><span class="rate">Valora</span><button type="button" class="vote up${up?' on':''}" data-vote="up" aria-pressed="${up}" aria-label="Me gusta">👍 <b>${n}</b></button><button type="button" class="vote down${m==='down'?' on':''}" data-vote="down" aria-pressed="${m==='down'}" aria-label="No me gusta">👎 <b>${d}</b></button><button type="button" class="vote comm" data-comments aria-label="Comentarios">💬 <b>${o.comments||0}</b></button></div></article>`}
-function filtered(){const q=$('#search').value.trim().toLowerCase(),loc=$('#location').value,act=$('#action').value,sort=$('#sort').value;
+const opp=o.opportunities?`<button type="button" class="opps" data-opps>${o.opportunities} ${o.opportunities==1?'oportunidad':'oportunidades'} en Corradi</button>`:'';
+const web=/^https?:\/\//i.test(o.contact_url||'')?`<a class="web" href="${esc(o.contact_url)}" target="_blank" rel="noopener">Visitar web</a>`:'';
+return `<article class="card" data-key="${esc(o.key)}"><div class="band" style="--c:${band(o.name)}">${f?`<img class="flag" src="/assets/flags/${f}.png" alt="" loading="lazy" width="34" height="24">`:'<span></span>'}${seal}</div><div class="body"><h2>${esc(o.name)}</h2><p class="place">${esc(o.country||'Europa')}</p>${opp}
+<div class="foot"><div class="thanks"><button type="button" class="vote up${up?' on':''}" data-vote="up" aria-pressed="${up}" aria-label="Me gusta">👍 <b>${n}</b></button><button type="button" class="vote down${m==='down'?' on':''}" data-vote="down" aria-pressed="${m==='down'}" aria-label="No me gusta">👎 <b>${d}</b></button><button type="button" class="vote comm" data-comments aria-label="Comentarios">💬 <b>${o.comments||0}</b></button></div>${web}</div></div></article>`}
+let act='';
+function filtered(){const q=$('#search').value.trim().toLowerCase(),loc=$('#location').value,sort=$('#sort').value;
 let rows=all.filter(o=>(!q||[o.name,o.location,o.country,o.actions,o.oid,o.topics].join(' ').toLowerCase().includes(q))&&(!loc||o.country===loc)&&(!act||(act==='ka2'?(o.ka2_coordinated||o.ka2_partner):act==='esc'?o.esc:act==='kudos'?o.kudos>0:act==='opps'?o.opportunities>0:(o.actions||'').includes(act))));
 const by={kudos:(a,b)=>((b.kudos||0)-(b.kudos_down||0)/2)-((a.kudos||0)-(a.kudos_down||0)/2)||(b.opportunities||0)-(a.opportunities||0),ka2:(a,b)=>(b.ka2_coordinated*3+b.ka2_partner)-(a.ka2_coordinated*3+a.ka2_partner),name:()=>0}[sort];
 return rows.slice().sort((a,b)=>by(a,b)||a.name.localeCompare(b.name,'es'))}
@@ -92,5 +109,7 @@ const u=new URLSearchParams(location.search);if(u.get('q'))$('#search').value=u.
 let full=false;const fail=()=>{if(!all.length)$('#grid').innerHTML='<div class="empty">El directorio no está disponible ahora mismo.</div>'};
 if(!u.get('q'))fetch('/api/sending-organisations?limit=60').then(r=>r.json()).then(d=>{if(full)return;all=d.results||[];render();$('#count').textContent=(d.count||all.length).toLocaleString('es');if(d.count>all.length)$('#grid').insertAdjacentHTML('beforeend','<div class="empty" id="loading-rest">Cargando el resto de organizaciones…</div>')}).catch(()=>{});
 fetch('/api/sending-organisations').then(r=>r.json()).then(d=>{full=true;all=d.results||[];const places=[...new Set(all.map(o=>o.country).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));$('#location').innerHTML+=places.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');render()}).catch(fail);
-['search','location','action','sort'].forEach(id=>$('#'+id).addEventListener(id==='search'?'input':'change',()=>{shown=60;render()}));if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));
+document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(!t)return;act=t.dataset.f;document.querySelectorAll('.tab').forEach(x=>{const on=x===t;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});shown=60;render()});
+$('#search-form').addEventListener('submit',e=>{e.preventDefault();shown=60;render();$('#grid').scrollIntoView({behavior:'smooth',block:'start'})});
+['search','location','sort'].forEach(id=>$('#'+id).addEventListener(id==='search'?'input':'change',()=>{shown=60;render()}));if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));
 </script></body></html>
