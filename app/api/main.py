@@ -298,13 +298,24 @@ async def _build_directory() -> list[dict[str, Any]]:
         organisers = await repo.organiser_breakdown(limit=1000)
     except Exception:  # sin BD el directorio sigue sirviéndose, sin oportunidades enlazadas
         organisers = []
-    kudos = await repo.org_kudos_summary()
+    kudos: dict[str, dict[str, int]] = {}
+    for key, reasons in (await repo.org_kudos_summary()).items():
+        # Votos dados a una entidad que luego se fusionó con su duplicado: suman a la vigente.
+        target = kudos.setdefault(directory.canonical(key), {})
+        for reason, n in reasons.items():
+            target[reason] = target.get(reason, 0) + n
+    comments: dict[str, int] = {}
+    try:
+        for key, n in (await repo.org_comment_counts()).items():
+            comments[directory.canonical(key)] = comments.get(directory.canonical(key), 0) + n
+    except Exception:
+        pass
     results = []
     for row in directory.with_organisers(organisers):
         reasons = kudos.get(row["key"], {})
         row.pop("last_ka2", None)  # largo y no lo usa la página: aligera la respuesta
         row["topics"] = "; ".join(row["topics"].split(";")[:3]).strip() if row["topics"] else ""
-        results.append({**row, **_kudo_totals(reasons)})
+        results.append({**row, **_kudo_totals(reasons), "comments": comments.get(row["key"], 0)})
     # Mismo orden por defecto que la página: más valoradas, más oportunidades, A-Z.
     results.sort(key=lambda r: (-(r["kudos"] - r["kudos_down"] / 2), -r["opportunities"], r["name"].lower()))
     _directory_cache.update(at=now, results=results)
@@ -365,6 +376,7 @@ async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str,
             pass
         if not directory.exists(payload.key):
             raise HTTPException(status_code=404, detail="Unknown organisation")
+    payload.key = directory.canonical(payload.key)
     if payload.reason not in repo.KUDO_REASONS:
         raise HTTPException(status_code=422, detail="Unknown reason")
     ip = _client_ip(request)
@@ -388,6 +400,86 @@ async def organisation_kudo(payload: KudoRequest, request: Request) -> dict[str,
     _kudo_given[pair] = now
     await repo.change_org_kudo(payload.key, payload.reason, 1)
     _directory_cache["at"] = 0.0
+    return {"ok": True}
+
+
+# ── Comentarios públicos sin login ───────────────────────────────────────────────────────
+# Antiabuso sin pedir nada a la persona: en memoria (no se guarda la IP) como mucho
+# 1 comentario por organización e IP al día, 3 por hora y 10 al día por IP; sin enlaces.
+# Moderación: aviso por Telegram a los admins y autoocultado a las 3 denuncias.
+_comment_hits: dict[str, list[float]] = {}
+_comment_given: dict[tuple[str, str], float] = {}
+_report_given: set[tuple[str, int]] = set()
+_LINK_RE = re.compile(r"(https?://|www\.|\b[\w-]+\.(com|net|org|ru|xyz|info|top|io|eu|es)\b)", re.I)
+
+
+class CommentRequest(BaseModel):
+    key: str = Field(min_length=2, max_length=90)
+    body: str = Field(min_length=3, max_length=600)
+    name: str | None = Field(default=None, max_length=40)
+
+
+async def _known_org(key: str) -> str:
+    if not directory.exists(key):
+        try:
+            directory.with_organisers(await repo.organiser_breakdown(limit=1000))
+        except Exception:
+            pass
+        if not directory.exists(key):
+            raise HTTPException(status_code=404, detail="Unknown organisation")
+    return directory.canonical(key)
+
+
+def _comment_out(row: dict[str, Any]) -> dict[str, Any]:
+    return {"id": row["id"], "body": row["body"], "name": row.get("author_name"),
+            "created": _clean(row.get("created"))}
+
+
+@app.get("/api/organisations/comments")
+async def organisation_comments(key: str = Query(..., min_length=2, max_length=90)) -> dict[str, Any]:
+    key = await _known_org(key)
+    aliases = [k for k, v in directory._cache["alias"].items() if v == key]
+    rows = await repo.list_org_comments([key, *aliases])
+    return {"results": [_comment_out(r) for r in rows]}
+
+
+@app.post("/api/organisations/comments")
+async def organisation_comment(payload: CommentRequest, request: Request) -> dict[str, Any]:
+    key = await _known_org(payload.key)
+    body = re.sub(r"\s+", " ", payload.body).strip()
+    name = re.sub(r"\s+", " ", payload.name or "").strip() or None
+    if len(body) < 3:
+        raise HTTPException(status_code=422, detail="Comentario demasiado corto")
+    if _LINK_RE.search(body) or (name and _LINK_RE.search(name)):
+        raise HTTPException(status_code=422, detail="No se permiten enlaces")
+    ip = _client_ip(request)
+    now = time.monotonic()
+    if now - _comment_given.get((ip, key), -_CHAT_WINDOW_DAY) < _CHAT_WINDOW_DAY:
+        raise HTTPException(status_code=429, detail="Ya has comentado esta organización hoy")
+    if _window_limited(_comment_hits, ip, 3, 10):
+        raise HTTPException(status_code=429, detail="Demasiados comentarios por hoy")
+    _comment_given[(ip, key)] = now
+    row = await repo.add_org_comment(key, body, name)
+    _directory_cache["at"] = 0.0
+    org = next((r for r in directory.load() if r["key"] == key), None)
+    from app import alerts
+    asyncio.create_task(alerts.alert(
+        f"💬 Comentario nuevo en {org['name'] if org else key}",
+        f"#{row['id']} · {name or 'Anónimo'}: {body}\n\nOcultar: UPDATE organisation_comments SET hidden = true WHERE id = {row['id']};",
+    ))
+    return {"ok": True, "comment": _comment_out(row)}
+
+
+class ReportRequest(BaseModel):
+    id: int = Field(ge=1)
+
+
+@app.post("/api/organisations/comments/report")
+async def report_organisation_comment(payload: ReportRequest, request: Request) -> dict[str, Any]:
+    pair = (_client_ip(request), payload.id)
+    if pair not in _report_given:  # una denuncia por comentario y conexión
+        _report_given.add(pair)
+        await repo.report_org_comment(payload.id)
     return {"ok": True}
 
 

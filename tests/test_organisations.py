@@ -162,3 +162,61 @@ def test_erasmus_country_codes_are_served_as_iso():
     assert ISO_ALIASES["EL"] == "GR"
     row = {"identifier": "X", "country_code": "EL", "raw_message": ""}
     assert main._serialize(row)["country_code"] == "GR"
+
+
+def test_duplicates_in_same_country_are_merged_with_alias(tmp_path, monkeypatch):
+    spain = tmp_path / "spain.csv"
+    partners = tmp_path / "partners.csv"
+    spain.write_text("nombre,ciudad_provincia,accion_erasmus,email,fuente_nombre,fuente_email,notas\n"
+                     "Asociación EuropeYou,Madrid,KA152,hola@europeyou.es,,,\n", encoding="utf-8")
+    with partners.open("w", newline="", encoding="utf-8") as h:
+        w = csv.DictWriter(h, fieldnames=import_partners.FIELDS)
+        w.writeheader()
+        w.writerow({"country": "España", "name": "EUROPEYOU", "oid": "E10019904"})
+        w.writerow({"country": "Bélgica", "name": "Alba vzw", "oid": "E10116414"})
+        w.writerow({"country": "España", "name": "Asociación Alba", "oid": "E10202689"})
+    monkeypatch.setattr(directory, "SPAIN_CSV", spain)
+    monkeypatch.setattr(directory, "PARTNERS_CSV", partners)
+    directory._cache["stamp"] = None
+    rows = directory.load()
+    assert len(rows) == 3  # Alba de Bélgica y de España son distintas
+    merged = next(r for r in rows if r["key"] == "e10019904")
+    assert merged["email"] == "hola@europeyou.es"
+    assert directory.canonical("n-asociacion-europeyou") == "e10019904"
+    directory._cache["stamp"] = None
+
+
+def test_comments_flow(client, monkeypatch):
+    http, _ = client
+    saved, reports = [], []
+
+    async def add(key, body, name):
+        saved.append((key, body, name))
+        return {"id": len(saved), "body": body, "author_name": name, "created": None}
+
+    async def lst(keys, limit=50):
+        return [{"id": i + 1, "body": b, "author_name": n, "created": None}
+                for i, (k, b, n) in enumerate(saved) if k in keys]
+
+    async def report(cid):
+        reports.append(cid)
+
+    async def noop(*a, **k):
+        return None
+
+    from app import alerts
+    monkeypatch.setattr(repo, "add_org_comment", add)
+    monkeypatch.setattr(repo, "list_org_comments", lst)
+    monkeypatch.setattr(repo, "report_org_comment", report)
+    monkeypatch.setattr(alerts, "alert", noop)
+    main._comment_given.clear(); main._comment_hits.clear(); main._report_given.clear()
+    ok = http.post("/api/organisations/comments", json={"key": "e10407924", "body": "  Muy buena   acogida ", "name": "Ana"})
+    assert ok.status_code == 200 and saved[0] == ("e10407924", "Muy buena acogida", "Ana")
+    assert http.post("/api/organisations/comments", json={"key": "e10407924", "body": "Otra vez"}).status_code == 429
+    assert http.post("/api/organisations/comments", json={"key": "e10000001", "body": "mira www.spam.com"}).status_code == 422
+    assert http.post("/api/organisations/comments", json={"key": "e99999999", "body": "Hola hola"}).status_code == 404
+    body = http.get("/api/organisations/comments", params={"key": "e10407924"}).json()
+    assert body["results"][0]["body"] == "Muy buena acogida"
+    http.post("/api/organisations/comments/report", json={"id": 1})
+    http.post("/api/organisations/comments/report", json={"id": 1})
+    assert reports == [1]  # una denuncia por conexión

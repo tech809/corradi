@@ -25,7 +25,23 @@ SPAIN_CSV = _DOCS / "asociaciones_erasmus_juventud_contactos.csv"
 PARTNERS_CSV = _DOCS / "partners_directory.csv"
 
 _OID_RE = re.compile(r"^E\d{8}$", re.I)
-_cache: dict[str, Any] = {"stamp": None, "rows": [], "by_key": {}, "by_slug": {}}
+_cache: dict[str, Any] = {"stamp": None, "rows": [], "by_key": {}, "by_slug": {}, "by_core": {}, "alias": {}}
+
+# Formas jurídicas y palabras genéricas que no distinguen a una entidad de otra: «Asociación
+# EuropeYou» y «EUROPEYOU», o «Vzw Elegast» y «Elegast vzw», son la misma.
+_GENERIC = set("""asociacion asociacio associacio association associations associazione asociatia
+asociace asoc assoc udruga udruzenje stowarzyszenie stowarzyszenia fundacja fundacion foundation
+fondazione fundatia verein ev e v ngo ong nvo aps ets odv onlus vzw asbl ry mtu kft zs os gmbh srl
+ltd inc sdruzhenie sdruzenie zdruzenie drustvo dernegi dernek stichting vereniging forening
+foreningen yhdistys the of de la el del y and""".split())
+
+
+def core(name: str) -> str:
+    """Nombre sin formas jurídicas ni palabras genéricas, para detectar duplicados."""
+    words = [w for w in slug(name).split("-") if w and w not in _GENERIC]
+    joined = " ".join(words)
+    return joined if len(joined) >= 4 else ""
+
 
 
 def slug(value: str) -> str:
@@ -136,19 +152,40 @@ def load() -> list[dict[str, Any]]:
         row["key"] = key
         by_key[key] = row
         by_name.setdefault(name_key, key)
+    # Segunda pasada: mismo país y mismo nombre «de fondo» (sin forma jurídica) es la misma
+    # entidad, salvo que tengan OID distintos. La clave descartada queda como alias para que
+    # sus votos y comentarios sigan contando.
+    alias: dict[str, str] = {}
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in by_key.values():
+        c = core(row["name"])
+        if c:
+            groups.setdefault((row["country"], c), []).append(row)
+    for group in groups.values():
+        if len(group) < 2 or len({r["oid"] for r in group if r["oid"]}) > 1:
+            continue
+        group.sort(key=lambda r: (not r["oid"], len(r["name"])))
+        keep = group[0]
+        for other in group[1:]:
+            _merge(keep, other)
+            alias[other["key"]] = keep["key"]
+            del by_key[other["key"]]
     rows = sorted(by_key.values(), key=lambda r: (r["country"] != "España", r["country"], r["name"].lower()))
     for index, row in enumerate(rows, start=1):
         row["id"] = index
     by_slug: dict[str, dict[str, Any]] = {}
+    by_core: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         by_slug.setdefault(slug(row["name"]), row)
-    _cache.update(stamp=stamp, rows=rows, by_key=by_key, by_slug=by_slug)
+        if core(row["name"]):
+            by_core.setdefault(core(row["name"]), []).append(row)
+    _cache.update(stamp=stamp, rows=rows, by_key=by_key, by_slug=by_slug, by_core=by_core, alias=alias)
     return rows
 
 
 def exists(key: str) -> bool:
     load()
-    return key in _cache["by_key"] or key in _organiser_keys
+    return key in _cache["by_key"] or key in _cache["alias"] or key in _organiser_keys
 
 
 # Organizaciones que publican oportunidades en Corradi (`projects.organiser_name`). Si ya
@@ -159,7 +196,19 @@ _organiser_keys: set[str] = set()
 def _find(name: str) -> dict[str, Any] | None:
     load()
     # Índice por nombre: recorrer las ~5.000 entidades por cada organizador costaba ~10 s.
-    return _cache["by_slug"].get(slug(name)) if slug(name) else None
+    if not slug(name):
+        return None
+    found = _cache["by_slug"].get(slug(name))
+    if found is None and core(name):
+        same = _cache["by_core"].get(core(name), [])
+        found = same[0] if len(same) == 1 else None  # solo si no hay ambigüedad
+    return found
+
+
+def canonical(key: str) -> str:
+    """Clave vigente de una organización (sigue el alias si se fusionó con otra)."""
+    load()
+    return _cache["alias"].get(key, key)
 
 
 def key_for_name(name: str) -> str | None:

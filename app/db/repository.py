@@ -1392,3 +1392,49 @@ async def org_kudos_summary() -> dict[str, dict[str, int]]:
     for key, reason, count in rows:
         out.setdefault(key, {})[reason] = count
     return out
+
+
+# ── Comentarios públicos de organizaciones ────────────────────────────────────────────────
+COMMENT_HIDE_AT_REPORTS = 3
+
+
+async def add_org_comment(org_key: str, body: str, author_name: str | None) -> dict[str, Any] | None:
+    async with get_pool().connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "INSERT INTO organisation_comments (org_key, body, author_name) VALUES (%s, %s, %s) "
+                "RETURNING id, body, author_name, created",
+                (org_key, body, author_name),
+            )
+            return await cur.fetchone()
+
+
+async def list_org_comments(org_keys: list[str], limit: int = 50) -> list[dict[str, Any]]:
+    async with get_pool().connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "SELECT id, body, author_name, created FROM organisation_comments "
+                "WHERE org_key = ANY(%s) AND NOT hidden ORDER BY created DESC LIMIT %s",
+                (org_keys, limit),
+            )
+            return await cur.fetchall()
+
+
+async def report_org_comment(comment_id: int) -> None:
+    async with get_pool().connection() as conn:
+        await conn.execute(
+            "UPDATE organisation_comments SET reports = reports + 1, "
+            "hidden = hidden OR reports + 1 >= %s WHERE id = %s",
+            (COMMENT_HIDE_AT_REPORTS, comment_id),
+        )
+
+
+async def org_comment_counts() -> dict[str, int]:
+    try:
+        async with get_pool().connection() as conn:
+            cur = await conn.execute(
+                "SELECT org_key, count(*) FROM organisation_comments WHERE NOT hidden GROUP BY org_key"
+            )
+            return {k: n for k, n in await cur.fetchall()}
+    except pg_errors.UndefinedTable:
+        return {}
