@@ -13,6 +13,7 @@ import logging
 
 from app import alerts
 from app import instagram_auth
+from app import instagram_token
 from app.config import cfg
 from app.db import repository as repo
 from app.db.pool import close_pool, get_pool, open_pool
@@ -52,6 +53,7 @@ async def _run_locked() -> None:
         log.error("El token de Instagram ha caducado; la cola queda intacta")
         await instagram_auth.notify_expired()
         return
+    await instagram_token.refresh_if_due()
     pending = await repo.list_pending_instagram(cfg.instagram_max_attempts)
     if not pending:
         log.info("Cola de Instagram vacía.")

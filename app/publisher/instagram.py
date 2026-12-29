@@ -18,6 +18,7 @@ from typing import Any
 
 from app.config import cfg
 from app.db import repository as repo
+from app.instagram_token import current_token
 from app.publisher.telegram_publisher import (
     _compact_dates, _days_left, _duration_label, _est, _flag, _is_official_eyp, _place,
 )
@@ -147,7 +148,7 @@ async def _post(path: str, data: dict) -> dict:
     import httpx
 
     async with httpx.AsyncClient(timeout=30) as client:
-        r = await client.post(f"{GRAPH}/{path}", data={**data, "access_token": cfg.instagram_token})
+        r = await client.post(f"{GRAPH}/{path}", data={**data, "access_token": await current_token()})
         _raise_for_graph_error(r)
         return r.json()
 
@@ -157,9 +158,10 @@ async def _get(path: str, params: dict) -> dict:
 
     # httpx registra la URL completa en INFO; aquí lleva el token en la query.
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    token = await current_token()
     async with httpx.AsyncClient(timeout=30) as client:
         try:
-            r = await client.get(f"{GRAPH}/{path}", params={**params, "access_token": cfg.instagram_token})
+            r = await client.get(f"{GRAPH}/{path}", params={**params, "access_token": token})
         except httpx.RequestError:
             raise RuntimeError("No se pudo conectar con Instagram Graph API") from None
         _raise_for_graph_error(r)

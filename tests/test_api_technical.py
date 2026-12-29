@@ -84,8 +84,9 @@ def test_api_stats_drops_closed_and_is_cached(client, monkeypatch):
     monkeypatch.setattr(repo, "count_total_published", count_total_published)
     monkeypatch.setattr(repo, "count_open", zero)
     monkeypatch.setattr(repo, "get_total_visits", zero)
+    monkeypatch.setattr(repo, "contributors_count", zero)
     for name in ("country_breakdown_all", "monthly_counts", "organiser_breakdown",
-                 "daily_visits_since", "heatmap_points", "contributors_breakdown"):
+                 "daily_visits_since", "heatmap_points"):
         monkeypatch.setattr(repo, name, empty)
     monkeypatch.setattr(repo, "get_click_counts", no_clicks)
     monkeypatch.setattr(repo, "interest_breakdown", interest)
@@ -94,6 +95,7 @@ def test_api_stats_drops_closed_and_is_cached(client, monkeypatch):
     first = client.get("/api/stats").json()
     second = client.get("/api/stats").json()
     assert "closed" not in first
+    assert "contributors" not in first and first["contributors_count"] == 0  # sin nombres
     assert first == second and first["total_published"] == 5
     assert calls["n"] == 1  # la segunda sale de la caché en proceso
 

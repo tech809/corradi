@@ -338,7 +338,7 @@ al exterior (Caddy filtra las rutas permitidas).
 | Instancia / IP elástica | `i-0af46b60fc0458333` · `52.49.142.64` (`eu-west-1`) |
 | Acceso a la instancia | **AWS SSM Session Manager** (no hay puerto 22 abierto) |
 | Ruta del proyecto | `/opt/corradi` |
-| Coste | **0 € hasta 31-dic-2026** (free trial), luego ~17-19 €/mes |
+| Coste | **~6,3 $/mes sin IVA hasta 31-dic-2027** (IP y disco; el servidor entra en el free trial), luego ~20 $/mes |
 
 **Resiliencia**: los contenedores usan `restart: unless-stopped` y Docker arranca al bootear,
 así que todo vuelve solo tras un reinicio o si un contenedor se cae. Los cron (expiración
@@ -620,10 +620,7 @@ la guía correspondiente en `docs/archive/`.
 
 ## Pendiente / siguientes bloques
 
-- **Aviso de facturación en AWS** (Budgets) para enero-2027, cuando acabe el free trial.
-- **Backup fuera de la instancia**: hoy el `pg_dump` diario se guarda en la propia máquina
-  (`/opt/corradi/backups`, rota 14 días). Endurecerlo copiándolo a S3 lo protegería ante la
-  pérdida de la instancia.
+- **Aviso de facturación en AWS** (Budgets) para enero-2028, cuando acabe el free trial.
 - **Fuentes automáticas de oportunidades** (SALTO Training Calendar, agregadores de infopacks,
   portal ESC) — ver el análisis en `docs/fuentes_externas.md`.
 - Catálogo web (Astro/React) + panel de moderación — A3 Fase 4.
