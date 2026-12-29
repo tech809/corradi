@@ -99,6 +99,7 @@ def test_story_recovery_does_not_repeat_feed(monkeypatch):
 
     monkeypatch.setattr(publish_instagram.instagram, "is_configured", lambda: True)
     monkeypatch.setattr(publish_instagram.instagram, "check_token", noop)
+    monkeypatch.setattr(publish_instagram.instagram_token, "refresh_if_due", noop)
     monkeypatch.setattr(publish_instagram.instagram, "publish_story", story)
     monkeypatch.setattr(publish_instagram.instagram, "publish_opportunity", feed)
     monkeypatch.setattr(publish_instagram.repo, "list_pending_instagram", empty)

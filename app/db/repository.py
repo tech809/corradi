@@ -1013,24 +1013,16 @@ async def list_closed(limit: int = 60) -> list[dict[str, Any]]:
 
 
 
-async def contributors_breakdown(limit: int = 100) -> list[dict[str, Any]]:
-    """Personas que han mandado oportunidades A MANO ('gestor' por el bot de Telegram,
-    'web' por el panel de /publicar), con cuántas ha publicado cada una — para el
-    agradecimiento al final de /estadisticas. Deja fuera lo automático de SALTO a propósito:
-    esto es sobre quién colabora de verdad, no sobre el scraper. Agrupa por `submitted_by`
-    (el texto "Nombre (@usuario)" guardado en el momento del envío) en vez de por
-    `submitted_by_id`: una persona puede tener filas con y sin ID de versiones antiguas del
-    pipeline, pero el texto identifica bien a la misma persona — y así quien colabore por
-    los dos sitios sale como una sola persona, no como dos."""
+async def contributors_count() -> int:
+    """Cuántas personas han mandado oportunidades A MANO ('gestor' por el bot, 'web' por el
+    panel), para el agradecimiento de /quienes-somos. Solo el recuento: los nombres y usuarios
+    de Telegram son datos personales y no salen de la BD."""
     async with get_pool().connection() as conn:
-        async with conn.cursor(row_factory=dict_row) as cur:
-            await cur.execute(
-                "SELECT submitted_by, count(*) AS total FROM projects "
-                "WHERE source IN ('gestor', 'web') AND submitted_by IS NOT NULL AND submitted_by != '' "
-                "GROUP BY submitted_by ORDER BY total DESC LIMIT %s",
-                (limit,),
-            )
-            return await cur.fetchall()
+        cur = await conn.execute(
+            "SELECT count(DISTINCT submitted_by) FROM projects "
+            "WHERE source IN ('gestor', 'web') AND submitted_by IS NOT NULL AND submitted_by != ''"
+        )
+        return (await cur.fetchone())[0]
 
 
 async def heatmap_points() -> list[dict[str, Any]]:
@@ -1146,6 +1138,45 @@ async def claim_instagram_auth_alert(fingerprint: str) -> bool:
             (fingerprint,),
         )
         return await cur.fetchone() is not None
+
+
+async def get_instagram_token(env_fingerprint: str) -> str | None:
+    """Token renovado a partir del que hay ahora en el .env, o None si no se ha renovado."""
+    async with get_pool().connection() as conn:
+        cur = await conn.execute(
+            "SELECT token FROM instagram_token WHERE env_fingerprint = %s", (env_fingerprint,)
+        )
+        row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def claim_instagram_token_refresh(env_fingerprint: str, every_days: int) -> bool:
+    """True si toca renovar: token del .env nuevo, o última renovación hace `every_days` o más.
+    Apunta el intento, así que tras un fallo no se repite hasta pasadas 24 h."""
+    async with get_pool().connection() as conn:
+        cur = await conn.execute(
+            "INSERT INTO instagram_token AS t (id, env_fingerprint) VALUES (TRUE, %s) "
+            "ON CONFLICT (id) DO UPDATE SET last_attempt = now(), "
+            "token = CASE WHEN t.env_fingerprint = EXCLUDED.env_fingerprint THEN t.token END, "
+            "expires_at = CASE WHEN t.env_fingerprint = EXCLUDED.env_fingerprint THEN t.expires_at END, "
+            "refreshed_at = CASE WHEN t.env_fingerprint = EXCLUDED.env_fingerprint THEN t.refreshed_at END, "
+            "env_fingerprint = EXCLUDED.env_fingerprint "
+            "WHERE t.env_fingerprint <> EXCLUDED.env_fingerprint "
+            "OR (t.last_attempt < now() - interval '24 hours' AND (t.refreshed_at IS NULL "
+            "OR t.refreshed_at < now() - make_interval(days => %s))) RETURNING id",
+            (env_fingerprint, every_days),
+        )
+        return await cur.fetchone() is not None
+
+
+async def save_instagram_token(env_fingerprint: str, token: str, expires_in: int) -> None:
+    async with get_pool().connection() as conn:
+        await conn.execute(
+            "UPDATE instagram_token SET token = %s, refreshed_at = now(), "
+            "expires_at = now() + make_interval(secs => %s) WHERE env_fingerprint = %s",
+            (token, expires_in, env_fingerprint),
+        )
+
 
 async def enqueue_instagram(project_id: str) -> None:
     async with get_pool().connection() as conn:

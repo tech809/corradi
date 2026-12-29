@@ -11,7 +11,7 @@ variable "project_name" {
 }
 
 variable "instance_type" {
-  description = "Tipo de EC2 (ARM/Graviton; t4g.small tiene free trial hasta 31-dic-2026)"
+  description = "Tipo de EC2 (ARM/Graviton; t4g.small tiene free trial hasta 31-dic-2027)"
   type        = string
   default     = "t4g.small"
 }

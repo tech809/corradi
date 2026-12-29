@@ -23,7 +23,7 @@ Corradi sí lo tiene (EC2 24/7, Postgres, API con dominio público), así que aq
 | Imágenes | repo público aparte en GitHub | `GET /ig/{id}/post.png` y `/story.png`, la misma API que ya sirve el mapa |
 | Quién publica | GitHub Actions, cron diario fijo | el propio `pipeline.commit()` al instante + cron cada 2h de red de seguridad |
 | Caption | escrito a mano (contenido editorial) | generado del todo por plantilla — cero pasos manuales |
-| Renovar el token | manual (README lo marca como pendiente) | cron semanal en el mismo EC2, sin gymnastics de secrets de GitHub |
+| Renovar el token | manual (README lo marca como pendiente) | automático cada 7 días, dentro del barrido de cada 2 h |
 
 ## Cómo funciona
 
@@ -87,10 +87,10 @@ Corradi sí lo tiene (EC2 24/7, Postgres, API con dominio público), así que aq
    (crea la tabla de cola — solo hace falta una vez).
 8. Reconstruir `api` y `bot`, y añadir el cron cada 2h (ver más abajo).
 
-Sin renovación automática del token todavía (igual que tur-app la tiene pendiente) — toca
-renovarlo a mano antes de los 60 días con `ig_refresh_token`. Si hace falta, lo automatizamos
-después con un cron semanal en el propio EC2 (no hay el problema de secrets de GitHub Actions
-que tiene tur-app, así que aquí sería más simple).
+El token se renueva solo: el barrido de cada 2 h (`publish_instagram`) lo intenta cada 7 días y
+guarda el nuevo en la tabla `instagram_token` (migración `0033_instagram_token.sql`, ver
+`app/instagram_token.py`). Si falla, avisa por Telegram y reintenta al día siguiente. Solo hay
+que cambiarlo a mano en `.env` si llega a caducar; el del `.env`, si es nuevo, siempre gana.
 
 ## Cron (EC2, añadir junto a los que ya hay)
 

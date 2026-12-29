@@ -126,7 +126,7 @@
 
 <section class="sec" style="padding-top:0"><div class="wrap">
   <div class="sec-head reveal"><div><span class="kicker">Gracias</span><h2>Quienes comparten cada convocatoria.</h2><p>Nada de esto existiría sin las personas que nos mandan oportunidades, una a una, para que otros jóvenes se enteren a tiempo.</p></div><a class="link" href="/estadisticas">Ver las estadísticas</a></div>
-  <div class="chips reveal" id="thanks"></div>
+  <p class="lead reveal" id="thanks"></p>
 </div></section>
 
 <section class="wrap reveal"><div class="cta">
@@ -140,12 +140,10 @@
 (function(){
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{rootMargin:"0px 0px -8% 0px"});
   document.querySelectorAll(".reveal").forEach(function(el){io.observe(el)});
-  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(m){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]})}
-  function initials(n){return n.split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0]}).join("").toUpperCase()}
   fetch("/api/stats").then(function(r){return r.json()}).then(function(d){
     document.getElementById("kPublished").textContent=(d.total_published||0).toLocaleString("es-ES");
     document.getElementById("kOpen").textContent=(d.total_open||0).toLocaleString("es-ES");
-    document.getElementById("thanks").innerHTML=(d.contributors||[]).map(function(c){return '<span class="chip"><i>'+esc(initials(c.name||c.username||"?"))+'</i>'+esc(c.name||c.username)+' <small>'+c.total+'</small></span>'}).join("");
+    if(d.contributors_count)document.getElementById("thanks").textContent="Ya son "+d.contributors_count.toLocaleString("es-ES")+" personas. Gracias a cada una.";
   }).catch(function(){});
 })();
 </script>

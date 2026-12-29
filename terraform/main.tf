@@ -168,6 +168,12 @@ resource "aws_instance" "this" {
     encrypted   = true
   }
 
+  # Sin esto, una AMI de Ubuntu nueva (data.aws_ami usa most_recent) o un cambio en user_data
+  # harían que el siguiente `apply` destruyera la instancia, con la base de datos dentro.
+  lifecycle {
+    ignore_changes = [ami, user_data]
+  }
+
   tags = {
     Name    = var.project_name
     Project = var.project_name

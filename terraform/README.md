@@ -49,8 +49,36 @@ principal.
 
 ## Coste
 
-t4g.small: **gratis hasta 31-dic-2026** (free trial AWS, 750 h/mes) y ~17-19 €/mes después.
-EBS gp3 30 GB ~2,5 €/mes. Sin NAT Gateway. La IP elástica es gratis mientras esté asociada.
+Precios de `eu-west-1` sin IVA, consultados el 2026-12-29:
+
+- t4g.small: **gratis hasta 31-dic-2027** (free trial de AWS, 750 h/mes); después ~13,4 $/mes.
+- Fuera de la prueba: IPv4 pública ~3,7 $/mes (también asociada) y EBS gp3 de 30 GB ~2,6 $/mes.
+- Copias en S3: 0,023 $ por GB y mes; con 30 copias de pocos MB, céntimos.
+
+## Copias de seguridad fuera de la instancia
+
+`backups.tf` crea un bucket S3 privado, cifrado y con borrado a los 30 días, y deja que la
+instancia escriba en él. Se aplica solo eso, sin tocar la instancia:
+
+```bash
+terraform apply -target=aws_s3_bucket_public_access_block.backups \
+  -target=aws_s3_bucket_server_side_encryption_configuration.backups \
+  -target=aws_s3_bucket_lifecycle_configuration.backups \
+  -target=aws_iam_role_policy.backups
+```
+
+Después, `BACKUP_S3_BUCKET=<nombre del bucket>` en `/opt/corradi/.env` y una prueba con
+`/opt/corradi/scripts/backup_db.sh`. Si la copia falla, avisa a los admins por Telegram.
+
+Restaurar en una base de datos **vacía** (desde tu máquina, con tus credenciales de AWS):
+
+```bash
+aws s3 ls s3://<bucket>/db/
+aws s3 cp s3://<bucket>/db/corradi-AAAAMMDD-HHMM.sql.gz .
+gunzip -c corradi-AAAAMMDD-HHMM.sql.gz | docker exec -i corradi-db psql -U corradi -d corradi
+```
+
+El `.env` no va en la copia: guarda sus claves aparte (por ejemplo, en un gestor de contraseñas).
 
 ## Ingestas, expiración diaria y resumen semanal (cron)
 
